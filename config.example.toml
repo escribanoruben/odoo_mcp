@@ -1,0 +1,21 @@
+# Copia este fichero a config.toml (está en .gitignore) y rellena tus datos.
+# El MCP se arranca con: ./odoo-mcp -config config.toml
+
+[odoo]
+# URL base del servidor (sin barra final). Ejemplos:
+#   https://mi-empresa.odoo.com
+#   https://odoo.midominio.local:8069
+url = "https://mi-servidor-de-pruebas.odoo.com"
+
+# Nombre de la base de datos (en el login web de Odoo suele aparecer en la URL o en el selector).
+database = "nombre-de-la-base"
+
+# Usuario con el que generaste la API key (normalmente tu email de login).
+username = "tu-usuario@ejemplo.com"
+
+# API key de Odoo (Preferencias → Seguridad de la cuenta → Claves API / API Keys).
+# Pégala aquí entre comillas. Odoo la usa en lugar de la contraseña al llamar a /jsonrpc.
+api_key = "PEGA_AQUI_TU_API_KEY"
+
+# Alternativa: contraseña de la cuenta (menos recomendable que api_key).
+# password = ""
