@@ -203,7 +203,17 @@ func textResult(payload any) (*mcp.CallToolResult, any, error) {
 	}
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: string(data)}},
-	}, payload, nil
+	}, structuredContent(payload), nil
+}
+
+// structuredContent adapta el payload al esquema MCP: structuredContent debe ser un objeto, no un array.
+func structuredContent(payload any) any {
+	switch payload.(type) {
+	case []map[string]interface{}:
+		return map[string]interface{}{"items": payload}
+	default:
+		return payload
+	}
 }
 
 func toolError(err error) (*mcp.CallToolResult, any, error) {
