@@ -19,3 +19,16 @@ api_key = "PEGA_AQUI_TU_API_KEY"
 
 # Alternativa: contraseña de la cuenta (menos recomendable que api_key).
 # password = ""
+
+[server]
+# Confirmación de operaciones de escritura (create_task, update_task) vía MCP
+# elicitation: el servidor muestra un resumen y solo ejecuta si el usuario acepta.
+#
+#   required (por defecto): si el cliente no soporta elicitation, la escritura
+#     se aborta con error.
+#   optional: si el cliente no soporta elicitation, la escritura se ejecuta sin
+#     confirmar (útil para clientes sin soporte aún, p. ej. Moltis o Cursor CLI).
+#     Los clientes que sí lo soportan siguen viendo la confirmación.
+#
+# También configurable con la variable de entorno ODOO_MCP_CONFIRM_WRITES.
+# confirm_writes = "required"

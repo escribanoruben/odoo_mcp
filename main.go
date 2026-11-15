@@ -22,7 +22,7 @@ var (
 )
 
 func main() {
-	configPath := flag.String("config", "config.toml", "ruta al fichero TOML de configuración")
+	configPath := flag.String("config", config.DefaultConfigPath(), "ruta al fichero TOML de configuración")
 	listProjects := flag.Bool("list-projects", false, "comprueba la conexión listando proyectos y sale")
 	listTasks := flag.Int("list-tasks", 0, "lista tareas del project_id indicado y sale")
 	createTask := flag.String("create-task", "", "crea una tarea con este nombre (requiere -project-id)")
@@ -140,7 +140,7 @@ func run(configPath string) error {
 		&mcp.Implementation{Name: serverName, Version: serverVersion},
 		nil,
 	)
-	tools.Register(server, client)
+	tools.Register(server, client, tools.Options{AllowUnconfirmed: cfg.AllowUnconfirmedWrites()})
 
 	ctx := context.Background()
 	return server.Run(ctx, &mcp.StdioTransport{})

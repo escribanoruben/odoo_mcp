@@ -60,7 +60,7 @@ type listStagesInput struct {
 }
 
 // Register declara las herramientas MCP.
-func Register(server *mcp.Server, client OdooClient) {
+func Register(server *mcp.Server, client OdooClient, opts Options) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_projects",
 		Description: "Lista proyectos de Odoo (módulo Proyecto) accesibles con el usuario configurado.",
@@ -87,13 +87,22 @@ func Register(server *mcp.Server, client OdooClient) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_task",
-		Description: "Crea una nueva tarea en un proyecto.",
-	}, handleCreateTask(client))
+		Description: "Crea una nueva tarea en un proyecto. Requiere confirmación del usuario (elicitation) antes de ejecutarse; aborta si el cliente no soporta elicitation.",
+	}, handleCreateTask(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "update_task",
-		Description: "Actualiza campos de una tarea existente (incluye archivar con set_active y active=false).",
-	}, handleUpdateTask(client))
+		Description: "Actualiza campos de una tarea existente (incluye archivar con set_active y active=false). Requiere confirmación del usuario (elicitation) antes de ejecutarse; aborta si el cliente no soporta elicitation.",
+	}, handleUpdateTask(client, opts))
+}
+
+// Options configura el registro de las herramientas.
+type Options struct {
+	// AllowUnconfirmed relaja la política de confirmación: si el cliente no
+	// soporta elicitation, las operaciones de escritura se ejecutan sin
+	// confirmar en lugar de abortar. Por defecto es false (fallback seguro:
+	// abortar con error). Equivale a server.confirm_writes = "optional".
+	AllowUnconfirmed bool
 }
 
 func handleListProjects(client OdooClient) mcp.ToolHandlerFor[listProjectsInput, any] {
@@ -139,8 +148,11 @@ func handleListStages(client OdooClient) mcp.ToolHandlerFor[listStagesInput, any
 	}
 }
 
-func handleCreateTask(client OdooClient) mcp.ToolHandlerFor[createTaskInput, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, in createTaskInput) (*mcp.CallToolResult, any, error) {
+func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[createTaskInput, any] {
+	return func(ctx context.Context, req *mcp.CallToolRequest, in createTaskInput) (*mcp.CallToolResult, any, error) {
+		if res, stop := guardWrite(ctx, req, createTaskSummary(in), opts); stop {
+			return res, nil, nil
+		}
 		id, err := client.CreateTask(ctx, odoo.CreateTaskValues{
 			Name:         in.Name,
 			ProjectID:    int(in.ProjectID),
@@ -157,10 +169,13 @@ func handleCreateTask(client OdooClient) mcp.ToolHandlerFor[createTaskInput, any
 	}
 }
 
-func handleUpdateTask(client OdooClient) mcp.ToolHandlerFor[updateTaskInput, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, in updateTaskInput) (*mcp.CallToolResult, any, error) {
+func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[updateTaskInput, any] {
+	return func(ctx context.Context, req *mcp.CallToolRequest, in updateTaskInput) (*mcp.CallToolResult, any, error) {
 		if in.TaskID <= 0 {
 			return toolError(fmt.Errorf("task_id es obligatorio"))
+		}
+		if res, stop := guardWrite(ctx, req, updateTaskSummary(in), opts); stop {
+			return res, nil, nil
 		}
 		uv := odoo.UpdateTaskValues{}
 		if in.Name != "" {

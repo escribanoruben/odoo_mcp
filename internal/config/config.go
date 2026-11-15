@@ -8,7 +8,19 @@ import (
 )
 
 type Config struct {
-	Odoo OdooConfig `toml:"odoo"`
+	Odoo   OdooConfig   `toml:"odoo"`
+	Server ServerConfig `toml:"server"`
+}
+
+// ServerConfig configura el comportamiento del servidor MCP.
+type ServerConfig struct {
+	// ConfirmWrites controla la exigencia de confirmación (MCP elicitation) en
+	// las operaciones de escritura:
+	//   - "required" (por defecto): aborta con error si el cliente no soporta
+	//     elicitation.
+	//   - "optional": si el cliente no soporta elicitation, ejecuta la escritura
+	//     sin confirmar; si lo soporta, la confirmación se sigue pidiendo.
+	ConfirmWrites string `toml:"confirm_writes"`
 }
 
 // OdooConfig se carga desde config.toml (ver config.example.toml).
@@ -34,10 +46,18 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.applyEnv()
+	cfg.normalize()
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+// normalize aplica valores por defecto a la configuración.
+func (c *Config) normalize() {
+	if c.Server.ConfirmWrites == "" {
+		c.Server.ConfirmWrites = "required"
+	}
 }
 
 func (c *Config) applyEnv() {
@@ -56,9 +76,18 @@ func (c *Config) applyEnv() {
 	if v := os.Getenv("ODOO_PASSWORD"); v != "" {
 		c.Odoo.Password = v
 	}
+	if v := os.Getenv("ODOO_MCP_CONFIRM_WRITES"); v != "" {
+		c.Server.ConfirmWrites = v
+	}
 }
 
 func (c *Config) validate() error {
+	switch c.Server.ConfirmWrites {
+	case "required", "optional":
+		// ok
+	default:
+		return fmt.Errorf("server.confirm_writes debe ser \"required\" u \"optional\" (o ODOO_MCP_CONFIRM_WRITES); valor: %q", c.Server.ConfirmWrites)
+	}
 	if c.Odoo.URL == "" {
 		return fmt.Errorf("odoo.url is required (or ODOO_URL)")
 	}
@@ -72,6 +101,13 @@ func (c *Config) validate() error {
 		return fmt.Errorf("credencial requerida: odoo.api_key (recomendado), odoo.password, o variables ODOO_API_KEY / ODOO_PASSWORD")
 	}
 	return nil
+}
+
+// AllowUnconfirmedWrites informa si las escrituras pueden ejecutarse sin
+// confirmación del usuario cuando el cliente no soporta elicitation
+// (server.confirm_writes = "optional"). Por defecto es false (obligatorio).
+func (c *Config) AllowUnconfirmedWrites() bool {
+	return c.Server.ConfirmWrites == "optional"
 }
 
 // Secret devuelve la credencial usada en JSON-RPC authenticate (API key tiene prioridad).
