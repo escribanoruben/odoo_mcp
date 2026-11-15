@@ -37,6 +37,9 @@ make release VERSION=1.2.3 # versión explícita (omite conventional)
 
 El tag en GitHub dispara la compilación multiplataforma en Actions.
 
+> **Primera release** (sin tags previos): `make release VERSION=0.1.0`. A partir de ahí
+> `svu` calcula los bumps automáticamente desde el último tag.
+
 ## Flujo recomendado
 
 1. Commits en `main` con prefijos `feat:` / `fix:`.
