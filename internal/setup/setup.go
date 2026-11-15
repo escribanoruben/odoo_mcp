@@ -76,10 +76,17 @@ func Run(ctx context.Context, in *bufio.Reader, opts Options) error {
 }
 
 // askAll hace las preguntas y valida el login contra Odoo.
+// ODOO_URL / ODOO_DATABASE (o una config previa) prellenan los valores.
 func askAll(ctx context.Context, in *bufio.Reader, existing *Config) (Config, error) {
 	cfg := Config{}
 	if existing != nil {
 		cfg = *existing
+	}
+	if cfg.URL == "" {
+		cfg.URL = os.Getenv("ODOO_URL")
+	}
+	if cfg.Database == "" {
+		cfg.Database = os.Getenv("ODOO_DATABASE")
 	}
 
 	for {

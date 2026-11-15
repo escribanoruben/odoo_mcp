@@ -128,8 +128,7 @@ api_key = "k"
 	}
 }
 
-func TestConfirmWritesValorInvalido(t *testing.T) {
-	dir := t.TempDir()
+func TestConfirmWritesValorInvalido(t *testing.T) {	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	content := `
 [odoo]
@@ -147,5 +146,22 @@ confirm_writes = "never"
 
 	if _, err := Load(path); err == nil {
 		t.Fatal("esperaba error con confirm_writes inválido")
+	}
+}
+
+func TestEnvOnlySinFichero(t *testing.T) {
+	// Arranque sin config.toml pero con todo por entorno (enlaces de
+	// instalación / --env-file): debe funcionar.
+	t.Setenv("ODOO_URL", "https://odoo.test")
+	t.Setenv("ODOO_DATABASE", "db")
+	t.Setenv("ODOO_USERNAME", "u@test")
+	t.Setenv("ODOO_API_KEY", "k")
+
+	cfg, err := Load(filepath.Join(t.TempDir(), "no-existe.toml"))
+	if err != nil {
+		t.Fatalf("Load con env-only: %v", err)
+	}
+	if cfg.Secret() != "k" || cfg.Odoo.URL != "https://odoo.test" {
+		t.Fatalf("config incompleta: %+v", cfg.Odoo)
 	}
 }

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar odoo-mcp en tu agente</title>
+<style>
+  :root { --fg:#1a1a2e; --muted:#666; --accent:#0b6623; --bg:#f7f7fb; }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,Segoe UI,sans-serif; margin:0; background:var(--bg); color:var(--fg); }
+  main { max-width:720px; margin:2rem auto; padding:0 1rem; }
+  h1 { font-size:1.4rem; } h2 { font-size:1.05rem; margin-top:2rem; }
+  .card { background:#fff; border:1px solid #e3e3ee; border-radius:10px; padding:1.2rem 1.4rem; margin:1rem 0; }
+  label { display:block; font-weight:600; margin:.8rem 0 .3rem; }
+  input { width:100%; padding:.55rem .7rem; border:1px solid #c9c9d6; border-radius:6px; font-size:.95rem; }
+  .hint { color:var(--muted); font-size:.85rem; margin-top:.25rem; }
+  .out { display:none; }
+  .out.show { display:block; }
+  pre { background:#101020; color:#d6e2ff; padding:.8rem 1rem; border-radius:8px; overflow-x:auto; font-size:.82rem; white-space:pre-wrap; word-break:break-all; }
+  .btn { display:inline-block; background:var(--accent); color:#fff; border:0; padding:.6rem 1.1rem; border-radius:8px; font-size:1rem; cursor:pointer; text-decoration:none; font-weight:600; }
+  .btn.secondary { background:#33335c; }
+  .copy { background:transparent; border:1px solid #8a8ab0; color:inherit; border-radius:6px; font-size:.75rem; cursor:pointer; float:right; }
+  .warn { background:#fff3cd; border:1px solid #ffe08a; padding:.6rem .9rem; border-radius:8px; font-size:.88rem; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Instalar <code>odoo-mcp</code> (Odoo: proyectos y tareas)</h1>
+  <p class="hint">Rellena tus credenciales y elige tu cliente. Nada se envía a ningún
+  servidor: todo se genera en tu navegador.</p>
+
+  <div class="card">
+    <h2>1. Tus datos de Odoo</h2>
+
+    <label for="url">Servidor Odoo (URL base)</label>
+    <input id="url" placeholder="https://mi-empresa.odoo.com">
+
+    <label for="db">Base de datos</label>
+    <input id="db" placeholder="nombre-de-la-base">
+    <p class="hint">Aparece en la URL cuando usas Odoo en el navegador
+    (<code>…/odoo/nombre-base/…</code>).</p>
+
+    <label for="user">Tu usuario (email de login)</label>
+    <input id="user" placeholder="nombre@empresa.com">
+
+    <label for="key">Tu API key</label>
+    <input id="key" type="password" autocomplete="off">
+    <p class="hint">En Odoo: Preferencias → Seguridad de la cuenta → Claves API.
+    Se muestra una sola vez. Se guardará solo en tu fichero de configuración local.</p>
+
+    <label for="image">Imagen del servidor (opcional)</label>
+    <input id="image">
+
+    <p class="warn" id="localWarn" style="display:none">
+      La URL parece <code>localhost</code>: desde el contenedor, tu máquina es
+      <code>host.docker.internal</code> (Docker) o <code>host.containers.internal</code>
+      (Podman). Puedes dejar tu URL tal cual si Odoo corre en otro servidor.
+    </p>
+
+    <p style="margin-top:1rem">
+      <button class="btn" id="gen">Generar instalación</button>
+    </p>
+  </div>
+
+  <div class="out" id="out">
+
+    <div class="card">
+      <h2>2. Kiro (IDE y CLI) — un clic</h2>
+      <button class="btn" id="kiroLink">Abrir en Kiro</button>
+      <p class="hint">Kiro mostrará el comando y variables (los valores se ocultan) y
+      escribirá la configuración al confirmar. Instala para IDE y CLI a la vez.</p>
+
+      <h2>Equivalente en terminal (kiro-cli)</h2>
+      <button class="copy" data-target="cKiro">copiar</button>
+      <pre id="cKiro"></pre>
+    </div>
+
+    <div class="card">
+      <h2>Otros clientes</h2>
+
+      <h3>OpenCode</h3>
+      <button class="copy" data-target="cOpen">copiar</button>
+      <pre id="cOpen"></pre>
+
+      <h3>Claude Code</h3>
+      <button class="copy" data-target="cClaude">copiar</button>
+      <pre id="cClaude"></pre>
+
+      <h3>Codex</h3>
+      <button class="copy" data-target="cCodex">copiar</button>
+      <pre id="cCodex"></pre>
+
+      <h3>Cursor</h3>
+      <button class="copy" data-target="cCursor">copiar</button>
+      <pre id="cCursor"></pre>
+
+      <h3>mcpServers genérico (VS Code / Copilot)</h3>
+      <button class="copy" data-target="cJson">copiar</button>
+      <pre id="cJson"></pre>
+    </div>
+
+    <div class="card">
+      <h2>3. Probar la conexión</h2>
+      <button class="copy" data-target="cTest">copiar</button>
+      <pre id="cTest"></pre>
+      <p class="hint">La primera vez Docker descarga la imagen (puede tardar unos
+      segundos). Si lista proyectos JSON, está funcionando.</p>
+    </div>
+
+    <p class="hint">Notas: la API key queda en tu fichero de configuración del cliente
+    (texto plano, como en cualquier MCP). Las escrituras (<code>create_task</code>,
+    <code>update_task</code>) piden confirmación en el propio cliente antes de
+    ejecutarse.</p>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// Prelleno vía parámetros de la URL compartida (?url=…&db=…&image=…)
+const params = new URLSearchParams(location.search);
+if (params.get("url"))   $("url").value = params.get("url");
+if (params.get("db"))    $("db").value = params.get("db");
+if (params.get("image")) $("image").value = params.get("image");
+if (!$("image").value) $("image").value = "ghcr.io/escribanoruben/odoo_mcp:latest";
+
+const DEFAULT_IMAGE = "ghcr.io/escribanoruben/odoo_mcp:latest";
+
+$("url").addEventListener("input", () => {
+  const u = $("url").value;
+  $("localWarn").style.display = /\/\/(localhost|127\.0\.0\.1)/.test(u) ? "" : "none";
+});
+
+function dockerArgs() {
+  return ["run", "-i", "--rm",
+    "-e", "ODOO_URL=" + $("url").value,
+    "-e", "ODOO_DATABASE=" + $("db").value,
+    "-e", "ODOO_USERNAME=" + $("user").value,
+    "-e", "ODOO_API_KEY=" + $("key").value,
+    $("image").value || DEFAULT_IMAGE];
+}
+
+function envJSON() {
+  return {
+    ODOO_URL: $("url").value,
+    ODOO_DATABASE: $("db").value,
+    ODOO_USERNAME: $("user").value,
+    ODOO_API_KEY: $("key").value,
+  };
+}
+
+function serverJSON(name) {
+  return JSON.stringify({
+    name: name,
+    command: "docker",
+    args: dockerArgs(),
+    env: envJSON(),
+    disabled: false,
+    autoApprove: [],
+  });
+}
+
+function generate() {
+  const missing = [];
+  if (!$("url").value) missing.push("servidor");
+  if (!$("db").value) missing.push("base de datos");
+  if (!$("user").value) missing.push("usuario");
+  if (!$("key").value) missing.push("API key");
+  if (missing.length) { alert("Falta: " + missing.join(", ")); return; }
+  $("out").classList.add("show");
+
+  // Kiro
+  $("kiroLink").href = "https://kiro.dev/launch/mcp/add?name=odoo&config=" +
+    encodeURIComponent(serverJSON("odoo"));
+  $("cKiro").textContent = "kiro-cli mcp add --name odoo --scope global --command docker --args " +
+    dockerArgs().map(a => a.replace(/,/g, "\\,")).join(",");
+
+  // OpenCode
+  $("cOpen").textContent = "opencode mcp add odoo --command docker --args " +
+    dockerArgs().map(a => '"' + a + '"').join(",");
+
+  // Claude Code / Codex
+  const tail = " -- " + dockerArgs().map(a => /^[\w:@\/.=-]+$/.test(a) ? a : "'" + a + "'").join(" ");
+  $("cClaude").textContent = "claude mcp add odoo" + tail;
+  $("cCodex").textContent = "codex mcp add odoo" + tail;
+
+  // Cursor (deep link: config en base64)
+  const b64 = btoa(unescape(encodeURIComponent(serverJSON("odoo"))));
+  $("cCursor").textContent = "cursor://anysphere.cursor-deeplink/mcp/install?name=odoo&config=" + b64;
+
+  // mcpServers genérico
+  const mcp = { mcpServers: { odoo: { command: "docker", args: dockerArgs(), env: envJSON(), disabled: false } } };
+  $("cJson").textContent = JSON.stringify(mcp, null, 2);
+
+  // Prueba
+  const test = dockerArgs().concat(["-list-projects"]);
+  $("cTest").textContent = "docker " + test.map(
+    a => /\s/.test(a) ? "'" + a + "'" : a).join(" ");
+
+  document.querySelector("#out").scrollIntoView({ behavior: "smooth" });
+}
+
+$("gen").addEventListener("click", generate);
+
+// Botones copiar
+document.querySelectorAll(".copy").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const text = $(btn.dataset.target).textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = "¡copiado!";
+      setTimeout(() => (btn.textContent = "copiar"), 1500);
+    });
+  });
+});
+</script>
+</body>
+</html>

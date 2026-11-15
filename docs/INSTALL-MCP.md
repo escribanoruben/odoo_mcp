@@ -6,8 +6,16 @@ Requisitos: **Docker** (o Podman) y credenciales de la API de Odoo (en Odoo: Pre
 
 ## 0. Instalación en un comando (recomendada)
 
+**Linux / macOS**:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/OWNER/odoo_mcp/main/scripts/setup.sh | sh
+```
+
+**Windows (PowerShell)**:
+
+```powershell
+irm https://raw.githubusercontent.com/OWNER/odoo_mcp/main/scripts/setup.ps1 | iex
 ```
 
 (Sustituye `OWNER` por tu usuario/organización de GitHub.)
@@ -26,7 +34,29 @@ El script hace todo por ti:
 
 Si prefieres hacerlo a mano, sigue los pasos 1–3 de abajo.
 
-## 1. Configuración de Odoo
+## 0b. Compartir con tu equipo (enlace casi prellenado)
+
+Si todo el equipo usa la **misma instancia de Odoo**, puedes compartir una página de
+instalación en la que solo falten el **usuario y la API key** de cada persona:
+
+1. Comparte [`install.html`](../install.html) con los parámetros comunes:
+
+   ```
+   install.html?url=https://mi-empresa.odoo.com&db=nombre-base&image=ghcr.io/owner/odoo_mcp:latest
+   ```
+
+   (El fichero es estático y funciona sin servidor: se puede abrir con doble click o
+   servir en la intranet; no envía nada a ningún sitio — todo se genera en el navegador.)
+
+2. Cada compañero abre el enlace, escribe su **usuario** y su **API key** (individual,
+   no compartida: las acciones quedan atribuidas a su usuario de Odoo) y clica
+   **«Abrir en Kiro»**: el enlace generado lleva servidor, base de datos, usuario y
+   credenciales incrustados como variables de entorno (el diálogo de Kiro las oculta).
+3. La misma página genera los one-liners de `kiro-cli`, OpenCode, Claude, Codex, Cursor
+   y el comando de prueba de conexión.
+
+Con la API key en variables de entorno **no hace falta fichero de configuración**:
+el servidor arranca solo con entorno (verificado por tests de `internal/config`).
 
 El contenedor lee la configuración por **variables de entorno** (no hace falta montar ficheros):
 
