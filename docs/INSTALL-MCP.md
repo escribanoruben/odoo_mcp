@@ -2,7 +2,29 @@
 
 La única vía de instalación para usuarios es la **imagen Docker multi-arquitectura** (linux amd64/arm64) publicada en GHCR con cada release.
 
-Requisitos: **Docker** en marcha y credenciales de la API de Odoo (en Odoo: Preferencias → Seguridad de la cuenta → Claves API).
+Requisitos: **Docker** (o Podman) y credenciales de la API de Odoo (en Odoo: Preferencias → Seguridad de la cuenta → Claves API).
+
+## 0. Instalación en un comando (recomendada)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OWNER/odoo_mcp/main/scripts/setup.sh | sh
+```
+
+(Sustituye `OWNER` por tu usuario/organización de GitHub.)
+
+El script hace todo por ti:
+
+1. Verifica que Docker (o Podman) funciona.
+2. Descarga la imagen.
+3. Lanza el **asistente interactivo** (`odoo-mcp -setup`): pregunta servidor, base de
+   datos (autodetectada si el servidor lo permite), usuario y API key; **valida el login
+   real contra Odoo** antes de escribir nada; guarda `~/.config/odoo-mcp/config.toml`
+   (permisos 600).
+4. Detecta los clientes instalados (Kiro CLI, Claude Code, Codex, OpenCode) y te ofrece
+   registrar el servidor con su CLI propia. Para Cursor/Kiro IDE imprime los enlaces y
+   bloques JSON listos para pegar.
+
+Si prefieres hacerlo a mano, sigue los pasos 1–3 de abajo.
 
 ## 1. Configuración de Odoo
 
@@ -24,7 +46,7 @@ Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`: crea `odoo-mcp.env` 
 
 ## 2. Probar la conexión
 
-Sustituye `OWNER` por el usuario/organización de GitHub (en minúsculas):
+Si usaste el asistente, él mismo te muestra este comando con tus rutas. En manual (sustituye `OWNER`):
 
 ```bash
 docker run -i --rm --env-file odoo-mcp.env \
@@ -107,6 +129,21 @@ make install   # compila e instala el binario en ~/.local/bin
 ```
 
 El binario usa `~/.config/odoo-mcp/config.toml` (plantilla en [`config.example.toml`](../config.example.toml)) o las mismas variables de entorno. Es la vía de desarrollo, no una distribución para usuarios finales.
+
+## Asistente sin el script (`-setup`)
+
+Puedes lanzar solo el asistente interactivo (por ejemplo si ya tienes la imagen):
+
+```bash
+docker run -it --rm \
+  -v "$HOME/.config/odoo-mcp:/config" \
+  ghcr.io/owner/odoo_mcp:latest -setup -config /config/config.toml
+```
+
+Pregunta servidor → base de datos (autodetectada; con `dbfilter` deshabilitado la pide
+manualmente) → usuario → API key (sin eco en pantalla), valida el login contra Odoo,
+y escribe la configuración. Con un `config.toml` previo, sus valores se ofrecen como
+por defecto.
 
 ## Confirmación de escrituras
 

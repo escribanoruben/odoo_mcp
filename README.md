@@ -12,16 +12,13 @@ Servidor [MCP](https://modelcontextprotocol.io) para **Odoo** (proyectos y tarea
 
 La única vía de instalación para usuarios es **Docker** ([guía completa](docs/INSTALL-MCP.md)):
 
-1. Crea `odoo-mcp.env` con `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USERNAME` y `ODOO_API_KEY`.
-2. Prueba la conexión:
-
 ```bash
-docker run -i --rm --env-file odoo-mcp.env \
-  ghcr.io/TU_USUARIO/odoo_mcp:latest -list-projects
+curl -fsSL https://raw.githubusercontent.com/TU_USUARIO/odoo_mcp/main/scripts/setup.sh | sh
 ```
 
-3. Registra el servidor MCP en tu cliente (Cursor, Kiro, OpenCode, Codex, Claude Code…):
-   bloques copy-paste en [docs/INSTALL-MCP.md](docs/INSTALL-MCP.md).
+Un solo comando: descarga la imagen, lanza el asistente interactivo (servidor, base de
+datos autodetectada, usuario, API key — validando el login contra Odoo) y registra el
+servidor en los clientes que tengas instalados (Kiro, Claude Code, Codex, OpenCode…).
 
 ## Desarrollo
 

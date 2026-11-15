@@ -163,6 +163,26 @@ func truncate(b []byte, n int) string {
 	return string(b[:n]) + "..."
 }
 
+// Ping valida las credenciales haciendo authenticate y devuelve el uid.
+func (c *Client) Ping(ctx context.Context) (int, error) {
+	return c.authenticate(ctx)
+}
+
+// ListDatabases consulta las bases de datos disponibles en el servidor
+// (servicio "db", método "list"). En instancias con list_db deshabilitado
+// (dbfilter) devuelve error.
+func ListDatabases(ctx context.Context, baseURL string) ([]string, error) {
+	c := &Client{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		httpClient: &http.Client{Timeout: 15 * time.Second},
+	}
+	var dbs []string
+	if err := c.call(ctx, "db", "list", []interface{}{}, &dbs); err != nil {
+		return nil, err
+	}
+	return dbs, nil
+}
+
 // ListProjects devuelve proyectos visibles para el usuario.
 func (c *Client) ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error) {
 	if limit <= 0 {
