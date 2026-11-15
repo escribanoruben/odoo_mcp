@@ -1,6 +1,6 @@
 # Releases y versionado
 
-Usamos **[Semantic Versioning](https://semver.org/)** y **[Conventional Commits](https://www.conventionalcommits.org/)** (el mismo criterio que herramientas como **semantic-release**).
+Usamos **[Semantic Versioning](https://semver.org/)** y **[Conventional Commits](https://www.conventionalcommits.org/)**, calculados con **[svu](https://svu.js.org)** (declarado como tool de Go en `go.mod`; se ejecuta con `go tool svu`).
 
 ## Cómo se calcula el bump
 
