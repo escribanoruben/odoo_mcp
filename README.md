@@ -10,15 +10,18 @@ Servidor [MCP](https://modelcontextprotocol.io) para **Odoo** (proyectos y tarea
 
 ## Instalación rápida
 
-1. **Config** en `~/.config/odoo-mcp/config.toml` (ver `config.example.toml`).
-2. **Servidor** (elige una):
-   - **Docker (GHCR)**: [docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md) — `ghcr.io/TU_USUARIO/odoo_mcp:latest`
-   - **Binario**: [GitHub Releases](https://github.com/TU_USUARIO/odoo_mcp/releases) o `make install`
-3. **MCP en el IDE**: [docs/INSTALL-MCP.md](docs/INSTALL-MCP.md), Docker arriba, o skill `skills/install-odoo-mcp/`.
+La única vía de instalación para usuarios es **Docker** ([guía completa](docs/INSTALL-MCP.md)):
+
+1. Crea `odoo-mcp.env` con `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USERNAME` y `ODOO_API_KEY`.
+2. Prueba la conexión:
 
 ```bash
-odoo-mcp -list-projects
+docker run -i --rm --env-file odoo-mcp.env \
+  ghcr.io/TU_USUARIO/odoo_mcp:latest -list-projects
 ```
+
+3. Registra el servidor MCP en tu cliente (Cursor, Kiro, OpenCode, Codex, Claude Code…):
+   bloques copy-paste en [docs/INSTALL-MCP.md](docs/INSTALL-MCP.md).
 
 ## Desarrollo
 
@@ -93,5 +96,4 @@ incluido el archivado) y solo procede si el usuario acepta.
 
 ## Documentación
 
-- [Instalar en Cursor, Kiro, Codex, OpenCode, Claude Code…](docs/INSTALL-MCP.md)
-- **Solo copiar un skill** (sin clonar el repo): carpeta [`skills/install-odoo-mcp/`](skills/install-odoo-mcp/) → `~/.cursor/skills/install-odoo-mcp` (incluye descarga del ejecutable y registro MCP).
+- [Instalar con Docker y registrar en Cursor, Kiro, OpenCode, Codex, Claude Code…](docs/INSTALL-MCP.md)
