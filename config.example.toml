@@ -32,3 +32,9 @@ api_key = "PEGA_AQUI_TU_API_KEY"
 #
 # También configurable con la variable de entorno ODOO_MCP_CONFIRM_WRITES.
 # confirm_writes = "required"
+
+# Qué puede hacer un workspace sin proyecto de Odoo enlazado (ODOO_PROJECT_IDS):
+#   readonly (por defecto): create_task/update_task abortan con error.
+#   full: escrituras permitidas en cualquier proyecto accesible (comportamiento
+#     previo al scoping).
+# unbound_writes = "readonly"

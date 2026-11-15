@@ -21,6 +21,11 @@ type ServerConfig struct {
 	//   - "optional": si el cliente no soporta elicitation, ejecuta la escritura
 	//     sin confirmar; si lo soporta, la confirmación se sigue pidiendo.
 	ConfirmWrites string `toml:"confirm_writes"`
+	// UnboundWrites controla qué puede hacer un workspace sin binding:
+	//   - "readonly" (por defecto): create_task/update_task abortan con error.
+	//   - "full": comportamiento previo (escrituras permitidas en cualquier
+	//     proyecto accesible).
+	UnboundWrites string `toml:"unbound_writes"`
 }
 
 // OdooConfig se carga desde config.toml (ver config.example.toml).
@@ -65,6 +70,9 @@ func (c *Config) normalize() {
 	if c.Server.ConfirmWrites == "" {
 		c.Server.ConfirmWrites = "required"
 	}
+	if c.Server.UnboundWrites == "" {
+		c.Server.UnboundWrites = "readonly"
+	}
 }
 
 func (c *Config) applyEnv() {
@@ -86,6 +94,9 @@ func (c *Config) applyEnv() {
 	if v := os.Getenv("ODOO_MCP_CONFIRM_WRITES"); v != "" {
 		c.Server.ConfirmWrites = v
 	}
+	if v := os.Getenv("ODOO_MCP_UNBOUND_WRITES"); v != "" {
+		c.Server.UnboundWrites = v
+	}
 }
 
 func (c *Config) validate() error {
@@ -94,6 +105,12 @@ func (c *Config) validate() error {
 		// ok
 	default:
 		return fmt.Errorf("server.confirm_writes debe ser \"required\" u \"optional\" (o ODOO_MCP_CONFIRM_WRITES); valor: %q", c.Server.ConfirmWrites)
+	}
+	switch c.Server.UnboundWrites {
+	case "readonly", "full":
+		// ok
+	default:
+		return fmt.Errorf("server.unbound_writes debe ser \"readonly\" o \"full\" (o ODOO_MCP_UNBOUND_WRITES); valor: %q", c.Server.UnboundWrites)
 	}
 	if c.Odoo.URL == "" {
 		return fmt.Errorf("odoo.url is required (or ODOO_URL)")
@@ -115,6 +132,12 @@ func (c *Config) validate() error {
 // (server.confirm_writes = "optional"). Por defecto es false (obligatorio).
 func (c *Config) AllowUnconfirmedWrites() bool {
 	return c.Server.ConfirmWrites == "optional"
+}
+
+// AllowUnboundWrites informa si los workspaces sin binding pueden escribir
+// (server.unbound_writes = "full"). Por defecto es false (solo lectura).
+func (c *Config) AllowUnboundWrites() bool {
+	return c.Server.UnboundWrites == "full"
 }
 
 // Secret devuelve la credencial usada en JSON-RPC authenticate (API key tiene prioridad).

@@ -180,6 +180,48 @@ por defecto.
 
 `create_task` y `update_task` piden confirmación vía MCP elicitation con un resumen de la operación. Si tu cliente no la soporta (ver estado en el [README](../README.md)), el servidor aborta con error por defecto; con `ODOO_MCP_CONFIRM_WRITES=optional` ejecuta sin confirmar en ese caso.
 
+## Scoping por workspace: enlazar proyectos de Odoo a cada carpeta
+
+Cada workspace (repo o carpeta) puede **enlazarse a uno o varios proyectos de Odoo**: el agente solo podrá leer/escribir tareas de esos proyectos. Las credenciales son globales (una vez por persona); el binding es por repo y **se commitea** para que el equipo lo herede al clonar.
+
+Genera el bloque con:
+
+```bash
+docker run -i --rm --cap-drop=ALL --security-opt no-new-privileges \
+  -e ODOO_MCP_HOST_CONFIG="$HOME/.config/odoo-mcp" \
+  ghcr.io/owner/odoo_mcp:latest -bind 42
+```
+
+(o `-bind 42,43` para enlazar varios) y añádelo a `.kiro/settings/mcp.json` del repo:
+
+```json
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": ["run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm",
+               "-v", "/home/TU_USUARIO/.config/odoo-mcp:/config:ro",
+               "ghcr.io/owner/odoo_mcp:latest", "-config", "/config/config.toml"],
+      "env": { "ODOO_PROJECT_IDS": "42" }
+    }
+  }
+}
+```
+
+Semántica:
+
+| | 1 proyecto enlazado | Varios enlazados |
+|---|---|---|
+| `create_task` | usa el enlazado (rechaza otro) | exige `project_id` explícito ∈ lista |
+| `list_tasks` sin filtro | filtra al enlazado | tareas de los enlazados |
+| `get_task` / `update_task` | la tarea debe ser del enlazado | de alguno de la lista |
+| `list_projects` / `list_task_stages` | solo del enlazado | solo de los enlazados |
+
+- Todas las respuestas incluyen `odoo_scope` (modo y proyectos enlazados).
+- **Workspace sin binding = solo lectura** por defecto: `create_task`/`update_task` abortan explicando cómo enlazar. Se puede permitir con `server.unbound_writes = "full"` (o `ODOO_MCP_UNBOUND_WRITES=full`).
+- Valores inválidos en `ODOO_PROJECT_IDS` abortan con error (nunca se degrada a un alcance más amplio silenciosamente).
+- El wizard (`-setup`) pregunta el proyecto al final y genera este bloque.
+
 ## Releases
 
 - **Forgejo (`origin`)**: desarrollo y fuente principal.

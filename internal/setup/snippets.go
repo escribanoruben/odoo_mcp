@@ -91,6 +91,37 @@ func CodexSnippet(hostConfigDir, image string) string {
 	return fmt.Sprintf("[mcp_servers.odoo]\ncommand = %q\nargs = [%s]\n", "docker", strings.Join(quoted, ", "))
 }
 
+// WorkspaceBinding devuelve el bloque JSON completo para el mcp.json del
+// workspace: ejecuta el servidor Docker con la config global montada en
+// solo lectura y enlaza los proyectos indicados vía ODOO_PROJECT_IDS.
+// Sobrevive al merge global+workspace de los clientes y es commiteable.
+func WorkspaceBinding(projectIDs []int, hostConfigDir, image string) (string, error) {
+	if len(projectIDs) == 0 {
+		return "", fmt.Errorf("hace falta al menos un id de proyecto")
+	}
+	s := MCPServerConfig{
+		Command:  "docker",
+		Args:     ServerArgsDocker(hostConfigDir, image),
+		Env:      map[string]string{"ODOO_PROJECT_IDS": joinIDs(projectIDs)},
+		Disabled: false,
+	}
+	data, err := json.MarshalIndent(map[string]map[string]MCPServerConfig{
+		"mcpServers": {"odoo": s},
+	}, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(data) + "\n", nil
+}
+
+func joinIDs(ids []int) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = fmt.Sprintf("%d", id)
+	}
+	return strings.Join(parts, ",")
+}
+
 // KiroInstallLink genera el enlace one-click oficial de Kiro:
 // https://kiro.dev/launch/mcp/add?name=<name>&config=<json-url-encoded>
 func KiroInstallLink(hostConfigDir, image, name string) (string, error) {

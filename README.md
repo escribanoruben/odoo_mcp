@@ -91,6 +91,15 @@ incluido el archivado) y solo procede si el usuario acepta.
 - Ojo: la elicitation es un guardrail contra escrituras accidentales, no una barrera
   de seguridad; la protección real son los permisos del usuario de Odoo.
 
+### Scoping por workspace (proyectos enlazados)
+
+Cada repo/carpeta puede **enlazarse a uno o varios proyectos de Odoo** (`ODOO_PROJECT_IDS`
+en el `mcp.json` del workspace, commiteable): el agente solo puede leer/escribir tareas de
+esos proyectos. Con un solo proyecto enlazado, `create_task` lo usa implícitamente; con
+varios exige indicar en cuál. Un workspace sin binding queda en **solo lectura** por
+defecto (`server.unbound_writes = "full"` para relajarlo). Genera el bloque con
+`odoo-mcp -bind 42` — detalles en [docs/INSTALL-MCP.md](docs/INSTALL-MCP.md).
+
 ## Documentación
 
 - [Instalar con Docker y registrar en Cursor, Kiro, OpenCode, Codex, Claude Code…](docs/INSTALL-MCP.md)

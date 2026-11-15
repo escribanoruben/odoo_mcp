@@ -116,6 +116,49 @@ func TestAskLineEOF(t *testing.T) {
 	}
 }
 
+func TestWorkspaceBinding(t *testing.T) {
+	out, err := WorkspaceBinding([]int{42, 43}, "/c", "img:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"mcpServers"`,
+		`"ODOO_PROJECT_IDS": "42,43"`,
+		`"/c:/config:ro"`,
+		`"--cap-drop=ALL"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("WorkspaceBinding no contiene %q:\n%s", want, out)
+		}
+	}
+	if _, err := WorkspaceBinding(nil, "/c", "img"); err == nil {
+		t.Error("sin ids debió fallar")
+	}
+}
+
+func TestChooseProjectIDs(t *testing.T) {
+	projects := []map[string]interface{}{
+		{"id": 42.0, "name": "Web"},
+		{"id": 43.0, "name": "App"},
+	}
+	ids, err := chooseProjectIDs(bufio.NewReader(strings.NewReader("2\n")), projects)
+	if err != nil || len(ids) != 1 || ids[0] != 43 {
+		t.Errorf("choose '2' = %v, %v", ids, err)
+	}
+	ids, err = chooseProjectIDs(bufio.NewReader(strings.NewReader("1,2\n")), projects)
+	if err != nil || len(ids) != 2 {
+		t.Errorf("choose '1,2' = %v, %v", ids, err)
+	}
+	// vacío = sin binding
+	ids, err = chooseProjectIDs(bufio.NewReader(strings.NewReader("\n")), projects)
+	if err != nil || len(ids) != 0 {
+		t.Errorf("choose '' = %v, %v", ids, err)
+	}
+	if _, err = chooseProjectIDs(bufio.NewReader(strings.NewReader("9\n")), projects); err == nil {
+		t.Error("opción fuera de rango debió fallar")
+	}
+}
+
 func TestIndent(t *testing.T) {
 	got := indent("a\nb", ">> ")
 	if got != ">> a\n>> b" {

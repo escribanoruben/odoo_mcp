@@ -20,3 +20,9 @@ func DefaultConfigPath() string {
 	}
 	return filepath.Join(base, "odoo-mcp", "config.toml")
 }
+
+// DefaultConfigDir devuelve el directorio de configuración (para snippets que
+// montan el config global en el contenedor).
+func DefaultConfigDir() string {
+	return filepath.Dir(DefaultConfigPath())
+}

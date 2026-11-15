@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -14,18 +15,26 @@ import (
 type recordingClient struct {
 	createCalls int
 	updateCalls int
+	lastFilter  int // último project_id pasado a ListTasks
+	task        map[string]interface{}
+	projects    []map[string]interface{}
+	stages      []map[string]interface{}
 }
 
 func (c *recordingClient) ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error) {
-	return nil, nil
+	return c.projects, nil
 }
 
 func (c *recordingClient) ListTasks(ctx context.Context, projectID int, limit int) ([]map[string]interface{}, error) {
+	c.lastFilter = projectID
 	return nil, nil
 }
 
 func (c *recordingClient) GetTask(ctx context.Context, taskID int) (map[string]interface{}, error) {
-	return nil, nil
+	if c.task == nil {
+		return nil, fmt.Errorf("tarea %d no encontrada", taskID)
+	}
+	return c.task, nil
 }
 
 func (c *recordingClient) CreateTask(ctx context.Context, v odoo.CreateTaskValues) (int, error) {
@@ -39,13 +48,13 @@ func (c *recordingClient) UpdateTask(ctx context.Context, taskID int, v odoo.Upd
 }
 
 func (c *recordingClient) ListTaskStages(ctx context.Context, projectID int) ([]map[string]interface{}, error) {
-	return nil, nil
+	return c.stages, nil
 }
 
 // callCreateTask monta un servidor MCP con transporte en memoria y llama a create_task.
 func callCreateTask(t *testing.T, handler func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error)) (*mcp.CallToolResult, *recordingClient) {
 	t.Helper()
-	return callCreateTaskWithOpts(t, handler, Options{})
+	return callCreateTaskWithOpts(t, handler, Options{AllowUnboundWrites: true})
 }
 
 func callCreateTaskWithOpts(t *testing.T, handler func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error), opts Options) (*mcp.CallToolResult, *recordingClient) {
@@ -133,7 +142,7 @@ func TestCreateTaskSinSoporteElicitationAborta(t *testing.T) {
 // Política relajada (server.confirm_writes = "optional"): sin soporte de
 // elicitation la escritura se ejecuta sin confirmar.
 func TestCreateTaskOpcionalEjecutaSinConfirmar(t *testing.T) {
-	res, rc := callCreateTaskWithOpts(t, nil, Options{AllowUnconfirmed: true})
+	res, rc := callCreateTaskWithOpts(t, nil, Options{AllowUnconfirmed: true, AllowUnboundWrites: true})
 	if res.IsError {
 		t.Fatalf("esperaba éxito con AllowUnconfirmed, obtuve error: %v", res.Content)
 	}

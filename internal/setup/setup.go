@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"golang.org/x/term"
@@ -66,6 +67,11 @@ func Run(ctx context.Context, in *bufio.Reader, opts Options) error {
 	}
 	fmt.Printf("\n✔ Configuración escrita en %s (chmod 600)\n", opts.ConfigPath)
 
+	// Binding de proyecto(s) del workspace donde se ejecuta el agente.
+	if err := askProjectBinding(ctx, in, cfg, opts); err != nil {
+		return err
+	}
+
 	hostDir := opts.HostConfigDir
 	if hostDir == "" {
 		hostDir = filepath.Dir(opts.ConfigPath)
@@ -73,6 +79,102 @@ func Run(ctx context.Context, in *bufio.Reader, opts Options) error {
 	fmt.Println()
 	printNextSteps(os.Stdout, hostDir, image)
 	return nil
+}
+
+// askProjectBinding pregunta qué proyecto(s) de Odoo usar en este workspace y
+// muestra el bloque para el mcp.json del repo. Sin selección = solo lectura.
+func askProjectBinding(ctx context.Context, in *bufio.Reader, cfg Config, opts Options) error {
+	client := odoo.NewClient(cfg.URL, cfg.Database, cfg.Username, cfg.Secret)
+	projects, err := client.ListProjects(ctx, 200)
+	if err != nil {
+		fmt.Printf("\n⚠ No pude listar proyectos (%v): enlaza después con \"odoo-mcp -bind <project_id>\".\n", err)
+		return nil
+	}
+	fmt.Println("\n== Proyecto(s) de Odoo de este workspace ==")
+	fmt.Println("El agente solo podrá leer/escribir tareas de los proyectos elegidos.")
+	fmt.Println("(Intro sin escribir = sin binding: solo lectura; se puede enlazar después")
+	fmt.Println(" con \"odoo-mcp -bind <id>\")")
+	fmt.Println()
+	for i, p := range projects {
+		id := projectID(p)
+		fmt.Printf("  %d) [%d] %s\n", i+1, id, projectName(p))
+	}
+	fmt.Println()
+
+	ids, err := chooseProjectIDs(in, projects)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		fmt.Println("Sin binding: el workspace quedará en solo lectura.")
+		return nil
+	}
+
+	hostDir := opts.HostConfigDir
+	if hostDir == "" {
+		hostDir = filepath.Dir(opts.ConfigPath)
+	}
+	image := opts.Image
+	if image == "" {
+		image = os.Getenv("ODOO_MCP_IMAGE")
+		if image == "" {
+			image = DefaultImage
+		}
+	}
+	block, err := WorkspaceBinding(ids, hostDir, image)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Añade este bloque al mcp.json del workspace (.kiro/settings/mcp.json en Kiro):")
+	fmt.Println()
+	fmt.Println(block)
+	return nil
+}
+
+// chooseProjectIDs convierte una respuesta "2" o "1,3" en ids de proyecto.
+func chooseProjectIDs(in *bufio.Reader, projects []map[string]interface{}) ([]int, error) {
+	line, err := in.ReadString('\n')
+	if err != nil && strings.TrimSpace(line) == "" {
+		return nil, nil // EOF o vacío = sin binding
+	}
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return nil, nil
+	}
+	byIndex := func(n int) (int, error) {
+		if n < 1 || n > len(projects) {
+			return 0, fmt.Errorf("opción %d fuera de rango", n)
+		}
+		return projectID(projects[n-1]), nil
+	}
+	var ids []int
+	for _, part := range strings.Split(line, ",") {
+		part = strings.TrimSpace(part)
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return nil, fmt.Errorf("%q no es un número de opción", part)
+		}
+		id, err := byIndex(n)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func projectID(p map[string]interface{}) int {
+	if n, ok := p["id"].(float64); ok {
+		return int(n)
+	}
+	return 0
+}
+
+func projectName(p map[string]interface{}) string {
+	if s, ok := p["name"].(string); ok {
+		return s
+	}
+	return "(sin nombre)"
 }
 
 // askAll hace las preguntas y valida el login contra Odoo.
