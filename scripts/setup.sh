@@ -44,14 +44,37 @@ if ! "$RUNTIME" info >/dev/null 2>&1; then
 fi
 echo "-- runtime: $RUNTIME"
 
+# --- 1b. Usuario del contenedor para el asistente ---------------------------------
+# El asistente escribe en CONFIG_DIR desde dentro del contenedor: necesita
+# correr con el uid dueño del directorio. En runtimes rootless (podman, o
+# docker rootless) el usuario del host mapea al uid 0 del contenedor.
+is_rootless() {
+	case "$RUNTIME" in
+	podman) [ "$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = "true" ] ;;
+	docker) docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -qi rootless ;;
+	esac
+}
+RUN_USER=""
+if is_rootless; then
+	RUN_USER="--user 0:0"
+else
+	RUN_USER="--user $(id -u):$(id -g)"
+fi
+
 # --- 2. Imagen ------------------------------------------------------------------
 echo "-- descargando imagen $IMAGE…"
 $RUNTIME pull "$IMAGE" >/dev/null 2>&1 || { echo "ERROR: no pude descargar la imagen. ¿Existe la release? ¿Está el repo público?" >&2; exit 1; }
 
-# --- 3. Asistente (escribe CONFIG_DIR/config.toml con rutas del host) ------------
+# --- 3. Asistente (escribe config.toml y odoo-mcp.env en CONFIG_DIR) --------------
+# --security-opt label=disable: en Linux con SELinux activo (p. ej. Fedora con
+# Podman) el contenedor confinado no puede escribir en el dir del usuario.
+# Solo para esta ejecución interactiva de confianza; el servidor registrado no
+# monta nada (usa --env-file) y mantiene todo el hardenizado.
 mkdir -p "$CONFIG_DIR"
 chmod 700 "$CONFIG_DIR" 2>/dev/null || true
 $RUNTIME run -it --rm \
+	$RUN_USER \
+	--security-opt label=disable \
 	-v "$CONFIG_DIR:/config" \
 	-e ODOO_MCP_HOST_CONFIG="$CONFIG_DIR" \
 	-e ODOO_MCP_IMAGE="$IMAGE" \
@@ -62,7 +85,7 @@ echo ""
 echo "== Registrar en clientes =="
 
 # --- 4. Registro en los CLIs de los clientes que haya instalados ----------------
-SERVER_CMD="$RUNTIME run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v $CONFIG_DIR:/config:ro $IMAGE -config /config/config.toml"
+SERVER_CMD="$RUNTIME run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file $CONFIG_DIR/odoo-mcp.env $IMAGE"
 
 ask() { # $1 pregunta; lee respuesta sí/no
 	local r
@@ -74,7 +97,7 @@ ask() { # $1 pregunta; lee respuesta sí/no
 if command -v kiro-cli >/dev/null 2>&1; then
 	if ask "Kiro CLI detectado. ¿Registrar? [s/n]"; then
 		args=""
-		for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
+		for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file "$CONFIG_DIR/odoo-mcp.env" "$IMAGE"; do
 			args="$args${args:+,}${a//,/\\,}"
 		done
 		kiro-cli mcp add --name odoo --scope global --command "$RUNTIME" --args "$args" \
@@ -94,7 +117,7 @@ fi
 
 if command -v opencode >/dev/null 2>&1 && ask "OpenCode detectado. ¿Registrar? [s/n]"; then
 	args=""
-	for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
+	for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file "$CONFIG_DIR/odoo-mcp.env" "$IMAGE"; do
 		args="$args${args:+,}${a//,/\\,}"
 	done
 	opencode mcp add odoo --command "$RUNTIME" --args "$args" && echo "   ✔ opencode: registrado"
@@ -103,7 +126,7 @@ fi
 # Cursor no tiene CLI de registro: ofrecemos su deep link oficial.
 if command -v cursor >/dev/null 2>&1 || [ -d "$HOME/.cursor" ]; then
 	if ask "Cursor detectado. ¿Abrir su enlace de instalación? [s/n]"; then
-		cfg=$(printf '{"name":"odoo","command":"%s","args":["run","-i","--rm","-v","%s:/config:ro","%s","-config","/config/config.toml"]}' "$RUNTIME" "$CONFIG_DIR" "$IMAGE" | base64 2>/dev/null | tr -d '\n')
+		cfg=$(printf '{"name":"odoo","command":"%s","args":["run","--cap-drop=ALL","--security-opt","no-new-privileges","-i","--rm","--env-file","%s","%s"]}' "$RUNTIME" "$CONFIG_DIR/odoo-mcp.env" "$IMAGE" | base64 2>/dev/null | tr -d '\n')
 		echo "Abre este enlace (o cópialo en el navegador):"
 		echo "  cursor://anysphere.cursor-deeplink/mcp/install?name=odoo&config=$cfg"
 	fi

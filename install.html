@@ -133,7 +133,7 @@ $("url").addEventListener("input", () => {
   $("localWarn").style.display = /\/\/(localhost|127\.0\.0\.1)/.test(u) ? "" : "none";
 });
 
-func dockerArgs() {
+function dockerArgs() {
   return ["run", "--cap-drop=ALL", "--security-opt", "no-new-privileges",
     "-i", "--rm",
     "-e", "ODOO_URL=" + $("url").value,

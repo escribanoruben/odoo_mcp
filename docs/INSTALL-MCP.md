@@ -26,8 +26,9 @@ El script hace todo por ti:
 2. Descarga la imagen.
 3. Lanza el **asistente interactivo** (`odoo-mcp -setup`): pregunta servidor, base de
    datos (autodetectada si el servidor lo permite), usuario y API key; **valida el login
-   real contra Odoo** antes de escribir nada; guarda `~/.config/odoo-mcp/config.toml`
-   (permisos 600).
+   real contra Odoo** antes de escribir nada; guarda `~/.config/odoo-mcp/config.toml` y
+   `~/.config/odoo-mcp/odoo-mcp.env` (ambos con permisos 600): el segundo lo usan los
+   clientes que ejecutan el servidor con Docker (`--env-file`).
 4. Detecta los clientes instalados (Kiro CLI, Claude Code, Codex, OpenCode) y te ofrece
    registrar el servidor con su CLI propia. Para Cursor/Kiro IDE imprime los enlaces y
    bloques JSON listos para pegar.
@@ -68,7 +69,7 @@ El contenedor lee la configuración por **variables de entorno** (no hace falta 
 | `ODOO_API_KEY` | API key de Odoo (recomendado; alternativa: `ODOO_PASSWORD`) |
 | `ODOO_MCP_CONFIRM_WRITES` | `required` (por defecto) u `optional`; ver [README](../README.md#elicitation-confirmación-de-escrituras) |
 
-Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`: crea `odoo-mcp.env` con líneas `CLAVE=valor` y pásalo con `-e`/`--env-file odoo-mcp.env`.
+Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`. Si usaste el asistente, ya tienes `~/.config/odoo-mcp/odoo-mcp.env` (permisos 600); a mano, crea un `odoo-mcp.env` con líneas `CLAVE=valor` y pásalo con `--env-file odoo-mcp.env`.
 
 > **Odoo en tu PC** (`http://localhost:8069`): desde el contenedor usa `http://host.docker.internal:8069` (Docker Desktop) o la IP del host en Linux (`--add-host=host.docker.internal:host-gateway`).
 >
@@ -166,15 +167,21 @@ El binario usa `~/.config/odoo-mcp/config.toml` (plantilla en [`config.example.t
 Puedes lanzar solo el asistente interactivo (por ejemplo si ya tienes la imagen):
 
 ```bash
-docker run -it --rm --cap-drop=ALL --security-opt no-new-privileges \
+docker run -it --rm --cap-drop=ALL --security-opt no-new-privileges --security-opt label=disable \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/.config/odoo-mcp:/config" \
   ghcr.io/owner/odoo_mcp:latest -setup -config /config/config.toml
 ```
 
+(`--user` con tu uid deja los ficheros escritos con tu propiedad. Con Podman rootless
+usa `--user 0:0`: tu usuario del host mapea al root del contenedor. `label=disable` es
+para Linux con SELinux activo (p. ej. Fedora): el contenedor confinado no puede escribir
+en tu home sin ello. `scripts/setup.sh` aplica todo esto solo.)
+
 Pregunta servidor → base de datos (autodetectada; con `dbfilter` deshabilitado la pide
 manualmente) → usuario → API key (sin eco en pantalla), valida el login contra Odoo,
-y escribe la configuración. Con un `config.toml` previo, sus valores se ofrecen como
-por defecto.
+y escribe `config.toml` y `odoo-mcp.env`. Con un `config.toml` previo, sus valores se
+ofrecen como por defecto.
 
 ## Confirmación de escrituras
 

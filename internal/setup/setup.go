@@ -64,7 +64,11 @@ func Run(ctx context.Context, in *bufio.Reader, opts Options) error {
 	if err := writeConfig(opts.ConfigPath, cfg); err != nil {
 		return err
 	}
-	fmt.Printf("\n✔ Configuración escrita en %s (chmod 600)\n", opts.ConfigPath)
+	envPath := filepath.Join(filepath.Dir(opts.ConfigPath), EnvFileName)
+	if err := writeEnvFile(envPath, cfg); err != nil {
+		return err
+	}
+	fmt.Printf("\n✔ Configuración escrita (chmod 600):\n  - %s (binario local / -config)\n  - %s (clientes Docker, --env-file)\n", opts.ConfigPath, envPath)
 
 	hostDir := opts.HostConfigDir
 	if hostDir == "" {
@@ -265,6 +269,32 @@ func RenderConfig(c Config) string {
 	fmt.Fprintf(&b, "username = %q\n", c.Username)
 	fmt.Fprintf(&b, "api_key = %q\n", c.Secret)
 	return b.String()
+}
+
+// EnvFileName es el fichero de entorno que el asistente genera junto al
+// config.toml: los clientes que ejecutan el servidor con Docker lo pasan con
+// --env-file (lo lee el runtime en el host con los permisos del usuario, sin
+// montajes ni problemas de uid dentro del contenedor).
+const EnvFileName = "odoo-mcp.env"
+
+// RenderEnvFile devuelve el contenido del fichero de entorno (KEY=valor).
+func RenderEnvFile(c Config) string {
+	c.URL = strings.TrimRight(strings.TrimSpace(c.URL), "/")
+	var b strings.Builder
+	fmt.Fprintf(&b, "# Generado por odoo-mcp -setup. Permisos 600.\n")
+	fmt.Fprintf(&b, "# Lo usan los clientes que ejecutan el servidor con Docker (--env-file).\n")
+	fmt.Fprintf(&b, "ODOO_URL=%s\n", c.URL)
+	fmt.Fprintf(&b, "ODOO_DATABASE=%s\n", c.Database)
+	fmt.Fprintf(&b, "ODOO_USERNAME=%s\n", c.Username)
+	fmt.Fprintf(&b, "ODOO_API_KEY=%s\n", c.Secret)
+	return b.String()
+}
+
+func writeEnvFile(path string, c Config) error {
+	if err := os.WriteFile(path, []byte(RenderEnvFile(c)), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
 }
 
 func writeConfig(path string, c Config) error {

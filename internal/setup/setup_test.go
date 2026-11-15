@@ -26,9 +26,28 @@ func TestRenderConfig(t *testing.T) {
 	}
 }
 
+func TestRenderEnvFile(t *testing.T) {
+	out := RenderEnvFile(Config{
+		URL:      "https://odoo.example.com/",
+		Database: "db",
+		Username: "a@b.c",
+		Secret:   "key123",
+	})
+	for _, want := range []string{
+		"ODOO_URL=https://odoo.example.com\n",
+		"ODOO_DATABASE=db\n",
+		"ODOO_USERNAME=a@b.c\n",
+		"ODOO_API_KEY=key123\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("RenderEnvFile no contiene %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestServerArgsDocker(t *testing.T) {
 	args := ServerArgsDocker("/home/u/.config/odoo-mcp", "ghcr.io/x/y:latest")
-	want := `run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v /home/u/.config/odoo-mcp:/config:ro ghcr.io/x/y:latest -config /config/config.toml`
+	want := `run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file /home/u/.config/odoo-mcp/odoo-mcp.env ghcr.io/x/y:latest`
 	if got := strings.Join(args, " "); got != want {
 		t.Errorf("ServerArgsDocker = %q, want %q", got, want)
 	}
@@ -62,7 +81,7 @@ func TestMCPServersSnippet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"mcpServers"`, `"odoo"`, `"command": "docker"`, `"/c:/config:ro"`} {
+	for _, want := range []string{`"mcpServers"`, `"odoo"`, `"command": "docker"`, `"--env-file"`, `"/c/odoo-mcp.env"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("snippet no contiene %q:\n%s", want, s)
 		}

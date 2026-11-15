@@ -56,7 +56,7 @@ function Ask($msg) {
     return $r -match '^[sSyY]'
 }
 
-$serverArgs = @("run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm", "-v", "${ConfigDir}:/config:ro", $Image, "-config", "/config/config.toml")
+$serverArgs = @("run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm", "--env-file", (Join-Path $ConfigDir "odoo-mcp.env"), $Image)
 
 # Kiro CLI
 if (Get-Command kiro-cli -ErrorAction SilentlyContinue) {
@@ -97,9 +97,9 @@ if (Get-Command opencode -ErrorAction SilentlyContinue) {
 # Cursor: deep link oficial (genera y muestra el enlace)
 if ((Get-Command cursor -ErrorAction SilentlyContinue) -or (Test-Path "$env:USERPROFILE\.cursor")) {
     if (Ask "Cursor detectado. ¿Generar su enlace de instalación?") {
-        # En el JSON el montaje va con barras forward (válido para Docker Desktop en Windows)
-        $cfgJson = $ConfigDir -replace '\\', '/'
-        $json = '{"name":"odoo","command":"' + $runtime + '","args":["run","-i","--rm","-v","' + $cfgJson + ':/config:ro","' + $Image + '","-config","/config/config.toml"]}'
+        # En el JSON las rutas van con barras forward (válido para Docker Desktop en Windows)
+        $cfgJson = ($ConfigDir -replace '\\', '/') + "/odoo-mcp.env"
+        $json = '{"name":"odoo","command":"' + $runtime + '","args":["run","--cap-drop=ALL","--security-opt","no-new-privileges","-i","--rm","--env-file","' + $cfgJson + '","' + $Image + '"]}'
         $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
         Write-Host "Abre este enlace (o cópialo en el navegador):"
         Write-Host "  cursor://anysphere.cursor-deeplink/mcp/install?name=odoo&config=$b64"

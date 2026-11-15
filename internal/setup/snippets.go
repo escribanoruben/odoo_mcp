@@ -18,18 +18,19 @@ type MCPServerConfig struct {
 }
 
 // ServerArgsDocker construye los argumentos para ejecutar el servidor con el
-// runtime de contenedores usando la config del host en hostConfigDir. Incluye
-// hardenizado de runtime: el proceso no necesita capabilities de Linux ni
-// privilegios adicionales.
+// runtime de contenedores usando el fichero de entorno del asistente
+// (hostConfigDir/odoo-mcp.env). El runtime lo lee en el host con los permisos
+// del usuario (600): sin montajes ni dependencia del uid del contenedor, y el
+// servidor arranca en modo solo-entorno. Incluye hardenizado de runtime: el
+// proceso no necesita capabilities de Linux ni privilegios adicionales.
 func ServerArgsDocker(hostConfigDir, image string) []string {
 	return []string{
 		"run",
 		"--cap-drop=ALL",
 		"--security-opt", "no-new-privileges",
 		"-i", "--rm",
-		"-v", hostConfigDir + ":/config:ro",
+		"--env-file", hostConfigDir + "/" + EnvFileName,
 		image,
-		"-config", "/config/config.toml",
 	}
 }
 
