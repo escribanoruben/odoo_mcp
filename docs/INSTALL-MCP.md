@@ -19,6 +19,8 @@ El contenedor lee la configuración por **variables de entorno** (no hace falta 
 Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`: crea `odoo-mcp.env` con líneas `CLAVE=valor` y pásalo con `-e`/`--env-file odoo-mcp.env`.
 
 > **Odoo en tu PC** (`http://localhost:8069`): desde el contenedor usa `http://host.docker.internal:8069` (Docker Desktop) o la IP del host en Linux (`--add-host=host.docker.internal:host-gateway`).
+>
+> **¿Usas Podman?** Es 100% compatible: sustituye `docker` por `podman` en los comandos y ficheros de configuración de clientes. La única diferencia real es el nombre del host: para Odoo en tu PC usa `http://host.containers.internal:8069`.
 
 ## 2. Probar la conexión
 
