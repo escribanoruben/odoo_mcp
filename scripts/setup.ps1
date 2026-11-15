@@ -56,7 +56,7 @@ function Ask($msg) {
     return $r -match '^[sSyY]'
 }
 
-$serverArgs = @("run", "-i", "--rm", "-v", "${ConfigDir}:/config:ro", $Image, "-config", "/config/config.toml")
+$serverArgs = @("run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm", "-v", "${ConfigDir}:/config:ro", $Image, "-config", "/config/config.toml")
 
 # Kiro CLI
 if (Get-Command kiro-cli -ErrorAction SilentlyContinue) {

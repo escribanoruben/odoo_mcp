@@ -62,7 +62,7 @@ echo ""
 echo "== Registrar en clientes =="
 
 # --- 4. Registro en los CLIs de los clientes que haya instalados ----------------
-SERVER_CMD="$RUNTIME run -i --rm -v $CONFIG_DIR:/config:ro $IMAGE -config /config/config.toml"
+SERVER_CMD="$RUNTIME run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v $CONFIG_DIR:/config:ro $IMAGE -config /config/config.toml"
 
 ask() { # $1 pregunta; lee respuesta sí/no
 	local r
@@ -74,7 +74,7 @@ ask() { # $1 pregunta; lee respuesta sí/no
 if command -v kiro-cli >/dev/null 2>&1; then
 	if ask "Kiro CLI detectado. ¿Registrar? [s/n]"; then
 		args=""
-		for a in run -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
+		for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
 			args="$args${args:+,}${a//,/\\,}"
 		done
 		kiro-cli mcp add --name odoo --scope global --command "$RUNTIME" --args "$args" \
@@ -94,7 +94,7 @@ fi
 
 if command -v opencode >/dev/null 2>&1 && ask "OpenCode detectado. ¿Registrar? [s/n]"; then
 	args=""
-	for a in run -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
+	for a in run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v "$CONFIG_DIR:/config:ro" "$IMAGE" -config /config/config.toml; do
 		args="$args${args:+,}${a//,/\\,}"
 	done
 	opencode mcp add odoo --command "$RUNTIME" --args "$args" && echo "   ✔ opencode: registrado"

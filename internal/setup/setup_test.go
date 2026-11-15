@@ -28,7 +28,7 @@ func TestRenderConfig(t *testing.T) {
 
 func TestServerArgsDocker(t *testing.T) {
 	args := ServerArgsDocker("/home/u/.config/odoo-mcp", "ghcr.io/x/y:latest")
-	want := `run -i --rm -v /home/u/.config/odoo-mcp:/config:ro ghcr.io/x/y:latest -config /config/config.toml`
+	want := `run --cap-drop=ALL --security-opt no-new-privileges -i --rm -v /home/u/.config/odoo-mcp:/config:ro ghcr.io/x/y:latest -config /config/config.toml`
 	if got := strings.Join(args, " "); got != want {
 		t.Errorf("ServerArgsDocker = %q, want %q", got, want)
 	}

@@ -79,7 +79,8 @@ Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`: crea `odoo-mcp.env` 
 Si usaste el asistente, él mismo te muestra este comando con tus rutas. En manual (sustituye `OWNER`):
 
 ```bash
-docker run -i --rm --env-file odoo-mcp.env \
+docker run --cap-drop=ALL --security-opt no-new-privileges \
+  -i --rm --env-file odoo-mcp.env \
   ghcr.io/owner/odoo_mcp:latest -list-projects
 ```
 
@@ -97,7 +98,7 @@ En `~/.cursor/mcp.json`, `~/.kiro/settings/mcp.json` o `~/.vscode/mcp.json` (pro
     "odoo": {
       "command": "docker",
       "args": [
-        "run", "-i", "--rm",
+        "run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm",
         "--env-file", "/home/TU_USUARIO/odoo-mcp.env",
         "ghcr.io/owner/odoo_mcp:latest"
       ]
@@ -119,7 +120,7 @@ o en `~/.config/opencode/opencode.json`:
   "mcp": {
     "odoo": {
       "type": "local",
-      "command": ["docker", "run", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"],
+      "command": ["docker", "run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"],
       "enabled": true
     }
   }
@@ -129,7 +130,7 @@ o en `~/.config/opencode/opencode.json`:
 ### Claude Code
 
 ```bash
-claude mcp add odoo -- docker run -i --rm --env-file ~/odoo-mcp.env ghcr.io/owner/odoo_mcp:latest
+claude mcp add odoo -- docker run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file ~/odoo-mcp.env ghcr.io/owner/odoo_mcp:latest
 ```
 
 ### Codex CLI
@@ -139,7 +140,7 @@ En `~/.codex/config.toml`:
 ```toml
 [mcp_servers.odoo]
 command = "docker"
-args = ["run", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"]
+args = ["run", "--cap-drop=ALL", "--security-opt", "no-new-privileges", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"]
 ```
 
 ### Windows (PowerShell)
@@ -147,7 +148,7 @@ args = ["run", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghc
 `--env-file` admite rutas de Windows (Docker Desktop las traduce):
 
 ```powershell
-docker run -i --rm --env-file "$env:USERPROFILE\odoo-mcp.env" ghcr.io/owner/odoo_mcp:latest
+docker run --cap-drop=ALL --security-opt no-new-privileges -i --rm --env-file "$env:USERPROFILE\odoo-mcp.env" ghcr.io/owner/odoo_mcp:latest
 ```
 
 Tras registrar: reinicia el cliente o recarga la lista de servidores MCP.
@@ -165,7 +166,7 @@ El binario usa `~/.config/odoo-mcp/config.toml` (plantilla en [`config.example.t
 Puedes lanzar solo el asistente interactivo (por ejemplo si ya tienes la imagen):
 
 ```bash
-docker run -it --rm \
+docker run -it --rm --cap-drop=ALL --security-opt no-new-privileges \
   -v "$HOME/.config/odoo-mcp:/config" \
   ghcr.io/owner/odoo_mcp:latest -setup -config /config/config.toml
 ```

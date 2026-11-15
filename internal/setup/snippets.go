@@ -18,10 +18,15 @@ type MCPServerConfig struct {
 }
 
 // ServerArgsDocker construye los argumentos para ejecutar el servidor con el
-// runtime de contenedores usando la config del host en hostConfigDir.
+// runtime de contenedores usando la config del host en hostConfigDir. Incluye
+// hardenizado de runtime: el proceso no necesita capabilities de Linux ni
+// privilegios adicionales.
 func ServerArgsDocker(hostConfigDir, image string) []string {
 	return []string{
-		"run", "-i", "--rm",
+		"run",
+		"--cap-drop=ALL",
+		"--security-opt", "no-new-privileges",
+		"-i", "--rm",
 		"-v", hostConfigDir + ":/config:ro",
 		image,
 		"-config", "/config/config.toml",

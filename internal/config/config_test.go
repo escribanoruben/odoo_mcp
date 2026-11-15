@@ -128,7 +128,8 @@ api_key = "k"
 	}
 }
 
-func TestConfirmWritesValorInvalido(t *testing.T) {	dir := t.TempDir()
+func TestConfirmWritesValorInvalido(t *testing.T) {
+	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	content := `
 [odoo]
