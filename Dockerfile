@@ -1,5 +1,6 @@
 # Imagen mínima para ejecutar odoo-mcp por stdio (MCP).
-# Uso: docker run -i --rm -v ~/.config/odoo-mcp:/config:ro IMAGE -config /config/config.toml
+# Uso (configuración por variables de entorno, ver docs/INSTALL-MCP.md):
+#   docker run -i --rm --env-file odoo-mcp.env IMAGE
 
 FROM golang:1.25-alpine AS build
 RUN apk add --no-cache ca-certificates git
