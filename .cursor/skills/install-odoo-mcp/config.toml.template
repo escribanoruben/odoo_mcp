@@ -1,9 +1,0 @@
-# Guardar como config.toml (ruta por defecto del binario odoo-mcp)
-# Windows: %USERPROFILE%\.config\odoo-mcp\config.toml
-# Linux/macOS: ~/.config/odoo-mcp/config.toml
-
-[odoo]
-url = "https://TU-SERVIDOR.odoo.com"
-database = "nombre-de-la-base"
-username = "tu-usuario@ejemplo.com"
-api_key = "PEGA_AQUI_TU_API_KEY"

@@ -1,139 +1,116 @@
-# Instalar odoo-mcp en tu agente / IDE
+# Instalar odoo-mcp (Docker)
 
-Guía corta para conectar **Odoo** (proyectos y tareas) vía MCP.
+La única vía de instalación para usuarios es la **imagen Docker multi-arquitectura** (linux amd64/arm64) publicada en GHCR con cada release.
 
-**Forma más simple (recomendada):** copia la carpeta [`skills/install-odoo-mcp`](../skills/install-odoo-mcp/) a la carpeta de skills de tu agente (p. ej. `~/.cursor/skills/install-odoo-mcp`) y pide al agente *«instala odoo-mcp»*; el skill incluye descarga del ejecutable, `config.toml` y registro en Cursor/Kiro/etc.
+Requisitos: **Docker** en marcha y credenciales de la API de Odoo (en Odoo: Preferencias → Seguridad de la cuenta → Claves API).
 
-**¿Ya usas Docker?** → [INSTALL-DOCKER.md](INSTALL-DOCKER.md) (imagen en GHCR, sin binario en el PATH).
+## 1. Configuración de Odoo
 
-## 1. Binario
+El contenedor lee la configuración por **variables de entorno** (no hace falta montar ficheros):
 
-### Linux / macOS (GitHub Releases)
+| Variable | Descripción |
+|----------|-------------|
+| `ODOO_URL` | URL base del servidor, sin barra final (`https://mi-empresa.odoo.com`) |
+| `ODOO_DATABASE` | Nombre de la base de datos |
+| `ODOO_USERNAME` | Usuario (normalmente tu email de login) |
+| `ODOO_API_KEY` | API key de Odoo (recomendado; alternativa: `ODOO_PASSWORD`) |
+| `ODOO_MCP_CONFIRM_WRITES` | `required` (por defecto) u `optional`; ver [README](../README.md#elicitation-confirmación-de-escrituras) |
 
-Sustituye `TU_USUARIO/odoo_mcp` por el repo espejo en GitHub:
+Puedes pasarlas inline (`-e VAR=valor`) o con `--env-file`: crea `odoo-mcp.env` con líneas `CLAVE=valor` y pásalo con `-e`/`--env-file odoo-mcp.env`.
 
-```bash
-export ODOO_MCP_GITHUB=TU_USUARIO/odoo_mcp
-curl -fsSL "https://raw.githubusercontent.com/${ODOO_MCP_GITHUB}/main/scripts/install.sh" -o /tmp/install-odoo-mcp.sh
-chmod +x /tmp/install-odoo-mcp.sh
-/tmp/install-odoo-mcp.sh latest
-export PATH="$HOME/.local/bin:$PATH"
-```
+> **Odoo en tu PC** (`http://localhost:8069`): desde el contenedor usa `http://host.docker.internal:8069` (Docker Desktop) o la IP del host en Linux (`--add-host=host.docker.internal:host-gateway`).
 
-### Desde el código (desarrollo)
+## 2. Probar la conexión
 
-```bash
-make install   # compila e instala en ~/.local/bin
-```
-
-### Windows
-
-Descarga `odoo-mcp-windows-amd64.zip` de [GitHub Releases](https://github.com/TU_USUARIO/odoo_mcp/releases), extrae `odoo-mcp.exe` y añádelo al `PATH`.
-
-## 2. Credenciales Odoo
+Sustituye `OWNER` por el usuario/organización de GitHub (en minúsculas):
 
 ```bash
-mkdir -p ~/.config/odoo-mcp
-cp config.example.toml ~/.config/odoo-mcp/config.toml
-chmod 600 ~/.config/odoo-mcp/config.toml
+docker run -i --rm --env-file odoo-mcp.env \
+  ghcr.io/owner/odoo_mcp:latest -list-projects
 ```
 
-Edita `url`, `database`, `username` y `api_key` (Preferencias → Seguridad → Claves API en Odoo).
+## 3. Registrar el servidor MCP en tu cliente
 
-Comprueba la conexión:
+El servidor habla por **stdio**: el cliente ejecuta `docker run -i …` y habla con él por stdin/stdout.
 
-```bash
-odoo-mcp -list-projects
-```
+### Cursor / Kiro / VS Code (Copilot)
 
-(Sin `-config` usa por defecto `~/.config/odoo-mcp/config.toml`.)
-
-## 3. Registrar el servidor MCP (automático)
-
-Desde el repositorio:
-
-```bash
-make install-mcp CLIENT=all
-```
-
-O un solo cliente:
-
-```bash
-make install-mcp CLIENT=cursor
-make install-mcp CLIENT=kiro
-make install-mcp CLIENT=opencode
-make install-mcp CLIENT=codex
-make install-mcp CLIENT=claude
-make install-mcp CLIENT=copilot
-```
-
-Solo para el proyecto actual (ficheros en el directorio de trabajo):
-
-```bash
-SCOPE=project make install-mcp CLIENT=cursor
-```
-
-Reinicia el cliente o recarga la lista de servidores MCP.
-
-## 4. Configuración manual por cliente
-
-Fragmento común (JSON `mcpServers`):
+En `~/.cursor/mcp.json`, `~/.kiro/settings/mcp.json` o `~/.vscode/mcp.json` (proyecto: misma ruta relativa):
 
 ```json
-"odoo": {
-  "command": "odoo-mcp",
-  "args": ["-config", "/home/TU_USUARIO/.config/odoo-mcp/config.toml"]
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--env-file", "/home/TU_USUARIO/odoo-mcp.env",
+        "ghcr.io/owner/odoo_mcp:latest"
+      ]
+    }
+  }
 }
 ```
 
-| Cliente | Fichero (global) | Fichero (proyecto) |
-|---------|------------------|---------------------|
-| **Cursor** | `~/.cursor/mcp.json` | `.cursor/mcp.json` |
-| **Kiro** | `~/.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` |
-| **VS Code / Copilot** | `~/.vscode/mcp.json` | `.vscode/mcp.json` |
-| **OpenCode** | `~/.config/opencode/opencode.json` | `./opencode.json` |
-| **Codex** | `~/.codex/config.toml` | `.codex/config.toml` |
-| **Claude Code** | CLI: ver abajo | — |
+### OpenCode
 
-### Claude Code
-
-```bash
-claude mcp add odoo -- odoo-mcp -config ~/.config/odoo-mcp/config.toml
+```sh
+opencode mcp add odoo --command docker --args run,--rm,--env-file,/home/TU_USUARIO/odoo-mcp.env,ghcr.io/owner/odoo_mcp:latest
 ```
 
-### Codex (CLI)
-
-```bash
-codex mcp add odoo -- odoo-mcp -config ~/.config/odoo-mcp/config.toml
-```
-
-### Codex (TOML manual)
-
-```toml
-[mcp_servers.odoo]
-command = "odoo-mcp"
-args = ["-config", "/home/TU_USUARIO/.config/odoo-mcp/config.toml"]
-```
-
-### OpenCode (JSON)
+o en `~/.config/opencode/opencode.json`:
 
 ```json
 {
   "mcp": {
     "odoo": {
       "type": "local",
-      "command": ["odoo-mcp", "-config", "/home/TU_USUARIO/.config/odoo-mcp/config.toml"],
+      "command": ["docker", "run", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"],
       "enabled": true
     }
   }
 }
 ```
 
-## 5. Variables de entorno (opcional)
+### Claude Code
 
-En lugar de guardar secretos en el TOML, puedes usar `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USERNAME`, `ODOO_API_KEY` (sobrescriben el fichero).
+```bash
+claude mcp add odoo -- docker run -i --rm --env-file ~/odoo-mcp.env ghcr.io/owner/odoo_mcp:latest
+```
 
-## Repositorios: Forgejo + GitHub
+### Codex CLI
+
+En `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.odoo]
+command = "docker"
+args = ["run", "-i", "--rm", "--env-file", "/home/TU_USUARIO/odoo-mcp.env", "ghcr.io/owner/odoo_mcp:latest"]
+```
+
+### Windows (PowerShell)
+
+`--env-file` admite rutas de Windows (Docker Desktop las traduce):
+
+```powershell
+docker run -i --rm --env-file "$env:USERPROFILE\odoo-mcp.env" ghcr.io/owner/odoo_mcp:latest
+```
+
+Tras registrar: reinicia el cliente o recarga la lista de servidores MCP.
+
+## 4. Alternativa para desarrolladores (desde código)
+
+```bash
+make install   # compila e instala el binario en ~/.local/bin
+```
+
+El binario usa `~/.config/odoo-mcp/config.toml` (plantilla en [`config.example.toml`](../config.example.toml)) o las mismas variables de entorno. Es la vía de desarrollo, no una distribución para usuarios finales.
+
+## Confirmación de escrituras
+
+`create_task` y `update_task` piden confirmación vía MCP elicitation con un resumen de la operación. Si tu cliente no la soporta (ver estado en el [README](../README.md)), el servidor aborta con error por defecto; con `ODOO_MCP_CONFIRM_WRITES=optional` ejecuta sin confirmar en ese caso.
+
+## Releases
 
 - **Forgejo (`origin`)**: desarrollo y fuente principal.
-- **GitHub (`github`)**: espejo público; las **releases** y binarios se publican allí vía GitHub Actions al etiquetar con `make release`.
+- **GitHub (`github`)**: espejo público; cada tag (`make release`) construye y publica la imagen en GHCR y crea la release con notas.

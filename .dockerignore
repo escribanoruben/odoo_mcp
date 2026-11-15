@@ -7,9 +7,5 @@ config.toml
 Makefile.local
 docs
 skills
-scripts/install.sh
-scripts/install-mcp.sh
 scripts/release.sh
 scripts/setup-github-remote.sh
-scripts/semver.py
-scripts/semver_test.py
