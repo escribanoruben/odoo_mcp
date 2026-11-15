@@ -1,5 +1,15 @@
 /odoo-mcp
 /config.toml
+Makefile.local
 *.test
+.env
+.env.*
+
+# MCP / IDE local (config de clientes: ver docs/INSTALL-MCP.md)
+.cursor/mcp.json
 
 # Credenciales locales (usar config.example.toml)
+
+# Python bytecode
+__pycache__/
+*.pyc

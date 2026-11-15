@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "odoo": {
-      "command": "/home/ruben/prj/mcps/odoo_mcp/odoo-mcp",
-      "args": ["-config", "/home/ruben/prj/mcps/odoo_mcp/config.toml"]
-    }
-  }
-}

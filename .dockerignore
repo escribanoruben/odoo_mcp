@@ -1,0 +1,11 @@
+.git
+.github
+.cursor
+odoo-mcp
+*.test
+config.toml
+Makefile.local
+docs
+skills
+scripts/release.sh
+scripts/setup-github-remote.sh
