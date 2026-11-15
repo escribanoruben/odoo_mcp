@@ -10,21 +10,20 @@ SVU := go tool svu
 
 -include Makefile.local
 
-.PHONY: help build test leaks install push mirror-github setup-github next-version release-plan release install-mcp
+.PHONY: help build test leaks install push mirror-github setup-github next-version release-plan release
 
 help:
 	@echo "Objetivos:"
 	@echo "  make build              Compila ./$(BINARY)"
 	@echo "  make test               go test ./..."
 	@echo "  make leaks              Escanea secretos en el historial (gitleaks)"
-	@echo "  make install            Instala $(BINARY) en ~/.local/bin"
+	@echo "  make install            (dev) instala $(BINARY) en ~/.local/bin"
 	@echo "  make push               Push a Forgejo (origin) y espejo GitHub"
 	@echo "  make mirror-github      Sincroniza main y tags con GitHub"
 	@echo "  make setup-github       Registra remoto github (GITHUB_URL=...)"
 	@echo "  make next-version       Próxima semver (Conventional Commits; BUMP=patch|minor|major)"
 	@echo "  make release-plan       Muestra bump y versión sin publicar"
 	@echo "  make release            Publica (auto bump o VERSION= / BUMP=)"
-	@echo "  make install-mcp        Registra MCP en clientes (CLIENT=cursor|all, ver docs)"
 
 build:
 	go build -o $(BINARY) .
@@ -68,9 +67,3 @@ release:
 	if [ -z "$$ver" ]; then ver=$$(./scripts/next-version.sh); fi; \
 	echo "==> Publicando v$$ver"; \
 	./scripts/release.sh "$$ver"
-
-CLIENT ?= all
-SCOPE ?= global
-
-install-mcp:
-	@CLIENT="$(CLIENT)" SCOPE="$(SCOPE)" ./scripts/install-mcp.sh
