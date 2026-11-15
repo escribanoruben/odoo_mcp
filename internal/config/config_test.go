@@ -3,8 +3,16 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func clearOdooEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD"} {
+		t.Setenv(k, "")
+	}
+}
 
 func TestLoad_APIKeyInTOML(t *testing.T) {
 	dir := t.TempDir()
@@ -150,19 +158,36 @@ confirm_writes = "never"
 	}
 }
 
-func TestEnvOnlySinFichero(t *testing.T) {
-	// Arranque sin config.toml pero con todo por entorno (enlaces de
-	// instalación / --env-file): debe funcionar.
+func TestLoad_EnvOnlyWithoutFile(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+
 	t.Setenv("ODOO_URL", "https://odoo.test")
 	t.Setenv("ODOO_DATABASE", "db")
-	t.Setenv("ODOO_USERNAME", "u@test")
-	t.Setenv("ODOO_API_KEY", "k")
+	t.Setenv("ODOO_USERNAME", "user@test")
+	t.Setenv("ODOO_API_KEY", "env-key")
 
-	cfg, err := Load(filepath.Join(t.TempDir(), "no-existe.toml"))
+	cfg, err := Load(path)
 	if err != nil {
-		t.Fatalf("Load con env-only: %v", err)
+		t.Fatalf("Load con solo variables de entorno: %v", err)
 	}
-	if cfg.Secret() != "k" || cfg.Odoo.URL != "https://odoo.test" {
-		t.Fatalf("config incompleta: %+v", cfg.Odoo)
+	if cfg.Odoo.URL != "https://odoo.test" || cfg.Odoo.Database != "db" || cfg.Odoo.Username != "user@test" {
+		t.Fatalf("campos de env: %+v", cfg.Odoo)
+	}
+	if cfg.Secret() != "env-key" {
+		t.Fatalf("Secret() = %q", cfg.Secret())
+	}
+}
+
+func TestLoad_MissingFileWithoutEnv(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("sin fichero ni variables, Load debería fallar")
+	}
+	if want := "config file \"" + path + "\" not found"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("el error debería mencionar la ruta buscada %q: %v", path, err)
 	}
 }

@@ -5,7 +5,7 @@ Makefile.local
 .env
 .env.*
 
-# MCP / IDE local (usar .cursor/mcp.json.example)
+# MCP / IDE local (config de clientes: ver docs/INSTALL-MCP.md)
 .cursor/mcp.json
 
 # Credenciales locales (usar config.example.toml)

@@ -25,7 +25,7 @@ var (
 )
 
 func main() {
-	configPath := flag.String("config", config.DefaultConfigPath(), "ruta al fichero TOML de configuración")
+	configPath := flag.String("config", config.DefaultConfigPath(), "ruta al fichero TOML de configuración (por defecto $ODOO_MCP_CONFIG o ~/.config/odoo-mcp/config.toml)")
 	setupMode := flag.Bool("setup", false, "asistente interactivo: pide credenciales, valida y escribe la config")
 	listProjects := flag.Bool("list-projects", false, "comprueba la conexión listando proyectos y sale")
 	listTasks := flag.Int("list-tasks", 0, "lista tareas del project_id indicado y sale")

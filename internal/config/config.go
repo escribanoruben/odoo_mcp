@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/pelletier/go-toml/v2"
@@ -34,27 +36,30 @@ type OdooConfig struct {
 	Password string `toml:"password"`
 }
 
+// Load lee el TOML de path y aplica las variables de entorno encima.
+// Si el fichero no existe, sigue solo con variables de entorno (vía Docker,
+// ver docs/INSTALL-MCP.md); si además están incompletas, validate() señala
+// lo que falta y el error incluye la ruta buscada.
 func Load(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		// Sin fichero puede funcionar si todo viene por entorno (por ejemplo,
-		// el servidor arrancado desde un enlace de instalación o --env-file).
-		if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("read config %q: %w", path, err)
-		}
-		data = nil
-	}
-
 	var cfg Config
-	if data != nil {
+	missing := false
+
+	if data, err := os.ReadFile(path); err == nil {
 		if err := toml.Unmarshal(data, &cfg); err != nil {
 			return nil, fmt.Errorf("parse config %q: %w", path, err)
 		}
+	} else if errors.Is(err, fs.ErrNotExist) {
+		missing = true
+	} else {
+		return nil, fmt.Errorf("read config %q: %w", path, err)
 	}
 
 	cfg.applyEnv()
 	cfg.normalize()
 	if err := cfg.validate(); err != nil {
+		if missing {
+			return nil, fmt.Errorf("config file %q not found: %w", path, err)
+		}
 		return nil, err
 	}
 	return &cfg, nil
