@@ -3,8 +3,16 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func clearOdooEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD"} {
+		t.Setenv(k, "")
+	}
+}
 
 func TestLoad_APIKeyInTOML(t *testing.T) {
 	dir := t.TempDir()
@@ -49,5 +57,39 @@ password = "legacy-pass"
 	}
 	if cfg.Secret() != "legacy-pass" {
 		t.Fatalf("Secret() = %q", cfg.Secret())
+	}
+}
+
+func TestLoad_EnvOnlyWithoutFile(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+
+	t.Setenv("ODOO_URL", "https://odoo.test")
+	t.Setenv("ODOO_DATABASE", "db")
+	t.Setenv("ODOO_USERNAME", "user@test")
+	t.Setenv("ODOO_API_KEY", "env-key")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load con solo variables de entorno: %v", err)
+	}
+	if cfg.Odoo.URL != "https://odoo.test" || cfg.Odoo.Database != "db" || cfg.Odoo.Username != "user@test" {
+		t.Fatalf("campos de env: %+v", cfg.Odoo)
+	}
+	if cfg.Secret() != "env-key" {
+		t.Fatalf("Secret() = %q", cfg.Secret())
+	}
+}
+
+func TestLoad_MissingFileWithoutEnv(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("sin fichero ni variables, Load debería fallar")
+	}
+	if want := "config file \"" + path + "\" not found"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("el error debería mencionar la ruta buscada %q: %v", path, err)
 	}
 }
