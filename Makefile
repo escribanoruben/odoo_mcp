@@ -5,14 +5,17 @@ BINARY := odoo-mcp
 ORIGIN_REMOTE ?= origin
 GITHUB_REMOTE ?= github
 
+# svu calcula la próxima versión desde Conventional Commits (tool de go.mod).
+SVU := go tool svu
+
 -include Makefile.local
 
-.PHONY: help build test test-semver install push mirror-github setup-github next-version release-plan release install-mcp
+.PHONY: help build test install push mirror-github setup-github next-version release-plan release install-mcp
 
 help:
 	@echo "Objetivos:"
 	@echo "  make build              Compila ./$(BINARY)"
-	@echo "  make test               go test + tests de versionado"
+	@echo "  make test               go test ./..."
 	@echo "  make install            Instala $(BINARY) en ~/.local/bin"
 	@echo "  make push               Push a Forgejo (origin) y espejo GitHub"
 	@echo "  make mirror-github      Sincroniza main y tags con GitHub"
@@ -25,11 +28,8 @@ help:
 build:
 	go build -o $(BINARY) .
 
-test: test-semver
+test:
 	go test ./...
-
-test-semver:
-	python3 -m unittest discover -s scripts -p 'semver_test.py' -q
 
 install: build
 	install -d $(HOME)/.local/bin
@@ -52,15 +52,16 @@ setup-github:
 	@./scripts/setup-github-remote.sh "$(GITHUB_URL)"
 
 next-version:
-	@./scripts/next-version.sh $(BUMP)
+	@./scripts/next-version.sh
 
 release-plan:
-	@./scripts/next-version.sh --plan $(BUMP)
+	@echo "Tag actual:  $$( go tool svu current )"; \
+	echo "Próxima:     $$( ./scripts/next-version.sh )"
 
 release:
 	@set -e; \
 	ver="$(VERSION)"; \
-	if [ -z "$$ver" ]; then ver=$$(./scripts/next-version.sh $(BUMP)); fi; \
+	if [ -z "$$ver" ]; then ver=$$(./scripts/next-version.sh); fi; \
 	echo "==> Publicando v$$ver"; \
 	./scripts/release.sh "$$ver"
 

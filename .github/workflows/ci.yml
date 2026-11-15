@@ -15,7 +15,6 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test ./...
-      - run: python3 -m unittest discover -s scripts -p 'semver_test.py' -q
 
   docker:
     runs-on: ubuntu-latest
