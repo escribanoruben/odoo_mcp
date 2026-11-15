@@ -25,3 +25,8 @@ Los commits incluyen autor/nombre/email de `git config`. Usa un email público o
 
 - Rota la **API key de Odoo** si alguna vez crees que pudo filtrarse.
 - No pegues secretos en issues ni en `mcp.json` del proyecto.
+
+## Escaneo automático
+
+- CI escanea el historial completo con **gitleaks** en cada push/PR.
+- Escaneo local: `make leaks` (usa el tool `gitleaks` declarado en `go.mod`).
