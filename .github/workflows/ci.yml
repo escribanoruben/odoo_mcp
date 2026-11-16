@@ -39,6 +39,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # El token de Dependabot es read-only y no puede comentar en PRs
+          # ("Resource not accessible by integration"): sin comentarios no falla.
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
   docker:
     runs-on: ubuntu-latest
