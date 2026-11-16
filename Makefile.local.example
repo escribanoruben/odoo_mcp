@@ -1,3 +1,2 @@
-# Copia a Makefile.local (no se versiona; añade Makefile.local al .gitignore si quieres).
-GITHUB_URL=https://github.com/TU_USUARIO/odoo_mcp.git
-ODOO_MCP_GITHUB=TU_USUARIO/odoo_mcp
+# Copia a Makefile.local (no se versiona) para definir variables locales.
+ODOO_MCP_GITHUB=escribanoruben/odoo_mcp
