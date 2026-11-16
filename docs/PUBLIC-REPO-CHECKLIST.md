@@ -15,7 +15,7 @@ Si en algún commit entró `.cursor/mcp.json` con rutas personales (`/home/...`)
 git filter-repo --path .cursor/mcp.json --invert-paths --force
 ```
 
-Luego `git push --force` a Forgejo y GitHub (coordinar con quien tenga clones).
+Luego `git push --force` a Forgejo (el push mirror replicará el historial en GitHub).
 
 ## Metadatos de commits
 
