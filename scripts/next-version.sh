@@ -29,4 +29,4 @@ if [[ "$next" == "v$cur" ]]; then
 	echo "Sin cambios que publiquen versión. Usa BUMP=patch|minor|major o VERSION=x.y.z" >&2
 	exit 1
 fi
-echo "$next"
+echo "$next" | sed 's/^v//'
