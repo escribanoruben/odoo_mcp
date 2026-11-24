@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "odoo-mcp",
+      "args": ["-config", "/home/TU_USUARIO/.config/odoo-mcp/config.toml"]
+    }
+  }
+}

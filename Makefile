@@ -17,6 +17,7 @@ help:
 	@echo "  make test               go test ./..."
 	@echo "  make leaks              Escanea secretos en el historial (gitleaks)"
 	@echo "  make install            (dev) instala $(BINARY) en ~/.local/bin"
+	@echo "  ./scripts/install-binary.sh   (usuarios) baja el binario de GitHub Releases"
 	@echo "  make push               Push a Forgejo (origin); el mirror replica a GitHub"
 	@echo "  make next-version       Próxima semver (Conventional Commits; BUMP=patch|minor|major)"
 	@echo "  make release-plan       Muestra bump y versión sin publicar"

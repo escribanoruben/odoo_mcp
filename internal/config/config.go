@@ -10,7 +10,17 @@ import (
 )
 
 type Config struct {
-	Odoo OdooConfig `toml:"odoo"`
+	Odoo   OdooConfig   `toml:"odoo"`
+	Server ServerConfig `toml:"server"`
+}
+
+// ServerConfig configura el comportamiento del servidor MCP.
+type ServerConfig struct {
+	// ConfirmWrites controla la confirmación (MCP elicitation) en escrituras:
+	//   - "required" (por defecto): aborta si el cliente no soporta elicitation.
+	//   - "optional": sin soporte en el cliente, ejecuta sin confirmar; si lo
+	//     soporta, sigue pidiendo confirmación.
+	ConfirmWrites string `toml:"confirm_writes"`
 }
 
 // OdooConfig se carga desde config.toml (ver config.example.toml).
@@ -43,6 +53,7 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.applyEnv()
+	cfg.normalize()
 	if err := cfg.validate(); err != nil {
 		if missing {
 			return nil, fmt.Errorf("config file %q not found: %w", path, err)
@@ -50,6 +61,12 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+func (c *Config) normalize() {
+	if c.Server.ConfirmWrites == "" {
+		c.Server.ConfirmWrites = "required"
+	}
 }
 
 func (c *Config) applyEnv() {
@@ -68,9 +85,18 @@ func (c *Config) applyEnv() {
 	if v := os.Getenv("ODOO_PASSWORD"); v != "" {
 		c.Odoo.Password = v
 	}
+	if v := os.Getenv("ODOO_MCP_CONFIRM_WRITES"); v != "" {
+		c.Server.ConfirmWrites = v
+	}
 }
 
 func (c *Config) validate() error {
+	switch c.Server.ConfirmWrites {
+	case "required", "optional":
+		// ok
+	default:
+		return fmt.Errorf("server.confirm_writes debe ser \"required\" u \"optional\" (o ODOO_MCP_CONFIRM_WRITES); valor: %q", c.Server.ConfirmWrites)
+	}
 	if c.Odoo.URL == "" {
 		return fmt.Errorf("odoo.url is required (or ODOO_URL)")
 	}
@@ -84,6 +110,11 @@ func (c *Config) validate() error {
 		return fmt.Errorf("credencial requerida: odoo.api_key (recomendado), odoo.password, o variables ODOO_API_KEY / ODOO_PASSWORD")
 	}
 	return nil
+}
+
+// AllowUnconfirmedWrites es true cuando confirm_writes = "optional".
+func (c *Config) AllowUnconfirmedWrites() bool {
+	return c.Server.ConfirmWrites == "optional"
 }
 
 // Secret devuelve la credencial usada en JSON-RPC authenticate (API key tiene prioridad).

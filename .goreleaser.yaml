@@ -1,0 +1,56 @@
+# Binarios en cada tag v* (workflow release.yml). Imagen Docker: job docker aparte.
+version: 2
+
+project_name: odoo-mcp
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: odoo-mcp
+    main: .
+    binary: odoo-mcp
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X main.serverVersion={{.Version}}
+
+archives:
+  - id: default
+    format_overrides:
+      - goos: windows
+        format: zip
+    files:
+      - config.example.toml
+      - config/odoo-mcp.env.example
+
+checksum:
+  name_template: checksums-{{ .Version }}.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^chore(\\(|:)"
+      - "^ci(\\(|:)"
+
+release:
+  github:
+    owner: escribanoruben
+    name: odoo_mcp
+  draft: false
+  prerelease: auto

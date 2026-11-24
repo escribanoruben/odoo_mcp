@@ -35,9 +35,12 @@ make release BUMP=patch    # fuerza patch (p. ej. solo chores que quieras public
 make release VERSION=1.2.3 # versión explícita (omite conventional)
 ```
 
-El tag llega a GitHub vía el push mirror de Forgejo y dispara en Actions la
-construcción de la imagen Docker (publicada en `ghcr.io/escribanoruben/odoo_mcp`)
-y la release con notas generadas.
+El tag llega a GitHub vía el push mirror de Forgejo y dispara en Actions:
+
+1. **GoReleaser** — binarios (Linux/macOS/Windows) y `checksums-*.txt` en GitHub Releases.
+2. **Docker** — imagen en `ghcr.io/escribanoruben/odoo_mcp` (`latest` + semver).
+
+Los usuarios actualizan con `scripts/install-binary.sh` o `docker pull …:latest`.
 
 > **Primera release** (sin tags previos): `make release VERSION=0.1.0`. A partir de ahí
 > `svu` calcula los bumps automáticamente desde el último tag.
@@ -47,8 +50,14 @@ y la release con notas generadas.
 1. Commits en `main` con prefijos `feat:` / `fix:`.
 2. `make release-plan` para revisar.
 3. `make release`.
-4. La imagen queda publicada en `ghcr.io/escribanoruben/odoo_mcp` y la release en
-   GitHub Releases.
+4. Quedan publicados binarios (Releases), checksums e imagen GHCR.
+
+### Probar GoReleaser en local (sin publicar)
+
+```bash
+go install github.com/goreleaser/goreleaser/v2@latest
+goreleaser release --snapshot --clean
+```
 
 Forgejo (`origin`) es el remoto principal; GitHub es el espejo mantenido por el
 push mirror de Forgejo (no hace falta remoto `github` local).

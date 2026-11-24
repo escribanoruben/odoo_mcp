@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--env-file",
+        "/home/TU_USUARIO/odoo-mcp.env",
+        "ghcr.io/escribanoruben/odoo_mcp:latest"
+      ]
+    }
+  }
+}

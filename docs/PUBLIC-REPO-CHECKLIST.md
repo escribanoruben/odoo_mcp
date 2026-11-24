@@ -21,6 +21,12 @@ Luego `git push --force` a Forgejo (el push mirror replicará el historial en Gi
 
 Los commits incluyen autor/nombre/email de `git config`. Usa un email público o el de GitHub (`noreply@users.noreply.github.com`) si no quieres exponer tu correo personal.
 
+## Distribución
+
+- **Binarios**: GitHub Releases (GoReleaser en cada tag).
+- **Docker**: `ghcr.io/escribanoruben/odoo_mcp`.
+- Guías: [INSTALL-MCP.md](INSTALL-MCP.md), [CLIENTES.md](CLIENTES.md).
+
 ## Tras publicar
 
 - Rota la **API key de Odoo** si alguna vez crees que pudo filtrarse.

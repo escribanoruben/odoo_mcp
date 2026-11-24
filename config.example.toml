@@ -1,21 +1,28 @@
-# Copia este fichero a config.toml (está en .gitignore) y rellena tus datos.
-# El MCP se arranca con: ./odoo-mcp -config config.toml
+# Copia a ~/.config/odoo-mcp/config.toml (o la ruta de -config).
+# Equivalente Docker: variables ODOO_* en odoo-mcp.env (ver docs/INSTALL-DOCKER.md).
 
 [odoo]
-# URL base del servidor (sin barra final). Ejemplos:
-#   https://mi-empresa.odoo.com
-#   https://odoo.midominio.local:8069
+# URL base del servidor (sin barra final).
 url = "https://mi-servidor-de-pruebas.odoo.com"
 
-# Nombre de la base de datos (en el login web de Odoo suele aparecer en la URL o en el selector).
+# Nombre de la base de datos (selector o URL del login web de Odoo).
 database = "nombre-de-la-base"
 
-# Usuario con el que generaste la API key (normalmente tu email de login).
+# Usuario con el que generaste la API key (suele ser tu email de login).
 username = "tu-usuario@ejemplo.com"
 
-# API key de Odoo (Preferencias → Seguridad de la cuenta → Claves API / API Keys).
-# Pégala aquí entre comillas. Odoo la usa en lugar de la contraseña al llamar a /jsonrpc.
+# API key (Preferencias → Seguridad de la cuenta → Claves API).
 api_key = "PEGA_AQUI_TU_API_KEY"
 
-# Alternativa: contraseña de la cuenta (menos recomendable que api_key).
+# Alternativa menos recomendable:
 # password = ""
+
+[server]
+# create_task / update_task piden confirmación (MCP elicitation) con un resumen.
+#
+#   required (por defecto): si el cliente no soporta elicitation, aborta.
+#   optional: sin soporte en el cliente, escribe sin confirmar; si lo soporta,
+#     sigue pidiendo confirmación.
+#
+# En Docker: ODOO_MCP_CONFIRM_WRITES=required|optional
+# confirm_writes = "required"
