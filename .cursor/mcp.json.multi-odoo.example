@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "odoo-production": {
+      "command": "odoo-mcp",
+      "args": [
+        "-config",
+        "/home/TU_USUARIO/.config/odoo-mcp/production.toml"
+      ]
+    },
+    "odoo-staging": {
+      "command": "odoo-mcp",
+      "args": [
+        "-config",
+        "/home/TU_USUARIO/.config/odoo-mcp/staging.toml"
+      ]
+    }
+  }
+}

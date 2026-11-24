@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"odoo_mcp/internal/odoo"
+	"odoo_mcp/internal/scope"
 )
 
 // OdooClient abstrae el cliente para pruebas.
@@ -65,25 +66,25 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 		Name:        "list_projects",
 		Description: "Lista proyectos de Odoo (módulo Proyecto) accesibles con el usuario configurado.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, handleListProjects(client))
+	}, handleListProjects(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_tasks",
 		Description: "Lista tareas (project.task), opcionalmente filtradas por project_id.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, handleListTasks(client))
+	}, handleListTasks(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_task",
 		Description: "Obtiene el detalle de una tarea por task_id.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, handleGetTask(client))
+	}, handleGetTask(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_task_stages",
 		Description: "Lista etapas/columnas kanban (project.task.type) de un proyecto.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, handleListStages(client))
+	}, handleListStages(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_task",
@@ -98,6 +99,7 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 
 // Options configura el registro de las herramientas.
 type Options struct {
+	Scope scope.Scope
 	// AllowUnconfirmed relaja la política de confirmación: si el cliente no
 	// soporta elicitation, las operaciones de escritura se ejecutan sin
 	// confirmar en lugar de abortar. Por defecto es false (fallback seguro:
@@ -105,27 +107,79 @@ type Options struct {
 	AllowUnconfirmed bool
 }
 
-func handleListProjects(client OdooClient) mcp.ToolHandlerFor[listProjectsInput, any] {
+func withScope(payload any, s scope.Scope) any {
+	if !s.Bound() {
+		return payload
+	}
+	switch v := payload.(type) {
+	case []map[string]interface{}:
+		return map[string]interface{}{"items": v, "odoo_scope": s.Describe()}
+	case map[string]interface{}:
+		if _, exists := v["odoo_scope"]; !exists {
+			v = cloneMap(v)
+			v["odoo_scope"] = s.Describe()
+		}
+		return v
+	default:
+		return payload
+	}
+}
+
+func cloneMap(in map[string]interface{}) map[string]interface{} {
+	out := make(map[string]interface{}, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func handleListProjects(client OdooClient, opts Options) mcp.ToolHandlerFor[listProjectsInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in listProjectsInput) (*mcp.CallToolResult, any, error) {
 		projects, err := client.ListProjects(ctx, int(in.Limit))
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(projects)
+		if opts.Scope.Bound() {
+			filtered := make([]map[string]interface{}, 0, 1)
+			for _, p := range projects {
+				if opts.Scope.Allows(recordID(p)) {
+					filtered = append(filtered, p)
+				}
+			}
+			projects = filtered
+		}
+		return textResult(withScope(projects, opts.Scope))
 	}
 }
 
-func handleListTasks(client OdooClient) mcp.ToolHandlerFor[listTasksInput, any] {
+func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTasksInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in listTasksInput) (*mcp.CallToolResult, any, error) {
-		tasks, err := client.ListTasks(ctx, int(in.ProjectID), int(in.Limit))
+		filter, err := opts.Scope.CheckListFilter(int(in.ProjectID))
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(tasks)
+		tasks, err := client.ListTasks(ctx, filter, int(in.Limit))
+		if err != nil {
+			return toolError(err)
+		}
+		if opts.Scope.Bound() && filter == 0 {
+			allowed := map[int]bool{}
+			for _, id := range opts.Scope.IDs() {
+				allowed[id] = true
+			}
+			filtered := make([]map[string]interface{}, 0, len(tasks))
+			for _, t := range tasks {
+				if allowed[projectIDFromRecord(t)] {
+					filtered = append(filtered, t)
+				}
+			}
+			tasks = filtered
+		}
+		return textResult(withScope(tasks, opts.Scope))
 	}
 }
 
-func handleGetTask(client OdooClient) mcp.ToolHandlerFor[getTaskInput, any] {
+func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in getTaskInput) (*mcp.CallToolResult, any, error) {
 		if in.TaskID <= 0 {
 			return toolError(fmt.Errorf("task_id es obligatorio"))
@@ -134,22 +188,50 @@ func handleGetTask(client OdooClient) mcp.ToolHandlerFor[getTaskInput, any] {
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(task)
+		if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(task, opts.Scope))
 	}
 }
 
-func handleListStages(client OdooClient) mcp.ToolHandlerFor[listStagesInput, any] {
+func handleListStages(client OdooClient, opts Options) mcp.ToolHandlerFor[listStagesInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in listStagesInput) (*mcp.CallToolResult, any, error) {
-		stages, err := client.ListTaskStages(ctx, int(in.ProjectID))
+		filter, err := opts.Scope.CheckListFilter(int(in.ProjectID))
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(stages)
+		var stages []map[string]interface{}
+		switch {
+		case filter != 0:
+			stages, err = client.ListTaskStages(ctx, filter)
+		case opts.Scope.Bound() && len(opts.Scope.IDs()) == 1:
+			stages, err = client.ListTaskStages(ctx, opts.Scope.IDs()[0])
+		case opts.Scope.Bound():
+			for _, id := range opts.Scope.IDs() {
+				ss, err := client.ListTaskStages(ctx, id)
+				if err != nil {
+					return toolError(err)
+				}
+				stages = append(stages, ss...)
+			}
+		default:
+			stages, err = client.ListTaskStages(ctx, 0)
+		}
+		if err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(stages, opts.Scope))
 	}
 }
 
 func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[createTaskInput, any] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in createTaskInput) (*mcp.CallToolResult, any, error) {
+		resolved, err := opts.Scope.ResolveCreate(int(in.ProjectID))
+		if err != nil {
+			return toolError(err)
+		}
+		in.ProjectID = float64(resolved)
 		if res, stop := guardWrite(ctx, req, createTaskSummary(in), opts); stop {
 			return res, nil, nil
 		}
@@ -165,7 +247,7 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(map[string]interface{}{"id": id})
+		return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope))
 	}
 }
 
@@ -173,6 +255,15 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 	return func(ctx context.Context, req *mcp.CallToolRequest, in updateTaskInput) (*mcp.CallToolResult, any, error) {
 		if in.TaskID <= 0 {
 			return toolError(fmt.Errorf("task_id es obligatorio"))
+		}
+		if opts.Scope.Bound() {
+			task, err := client.GetTask(ctx, int(in.TaskID))
+			if err != nil {
+				return toolError(err)
+			}
+			if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
+				return toolError(err)
+			}
 		}
 		if res, stop := guardWrite(ctx, req, updateTaskSummary(in), opts); stop {
 			return res, nil, nil
@@ -207,8 +298,33 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if err != nil {
 			return textResult(map[string]interface{}{"updated": true, "task_id": int(in.TaskID)})
 		}
-		return textResult(task)
+		return textResult(withScope(task, opts.Scope))
 	}
+}
+
+func projectIDFromRecord(r map[string]interface{}) int {
+	return many2oneID(r["project_id"])
+}
+
+func many2oneID(v interface{}) int {
+	switch t := v.(type) {
+	case []interface{}:
+		if len(t) > 0 {
+			if n, ok := t[0].(float64); ok {
+				return int(n)
+			}
+		}
+	case float64:
+		return int(t)
+	}
+	return 0
+}
+
+func recordID(r map[string]interface{}) int {
+	if n, ok := r["id"].(float64); ok {
+		return int(n)
+	}
+	return 0
 }
 
 func textResult(payload any) (*mcp.CallToolResult, any, error) {

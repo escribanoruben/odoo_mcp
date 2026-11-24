@@ -1,5 +1,6 @@
 # Copia a ~/.config/odoo-mcp/config.toml (o la ruta de -config).
-# Equivalente Docker: variables ODOO_* en odoo-mcp.env (ver docs/INSTALL-DOCKER.md).
+# Varios Odoo (prod + staging): ficheros distintos, p. ej. production.toml y staging.toml
+# (ver docs/MULTI-INSTANCE.md). Docker: config/odoo-mcp.*.env.example
 
 [odoo]
 # URL base del servidor (sin barra final).

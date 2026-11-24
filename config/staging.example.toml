@@ -1,0 +1,8 @@
+# Copia a ~/.config/odoo-mcp/staging.toml (permisos 600).
+# Instancia Odoo de PRUEBAS / staging — ver docs/MULTI-INSTANCE.md
+
+[odoo]
+url = "https://pruebas.mi-empresa.odoo.com"
+database = "staging"
+username = "tu-usuario@ejemplo.com"
+api_key = "PEGA_AQUI_TU_API_KEY_DE_STAGING"

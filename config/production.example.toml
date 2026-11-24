@@ -1,0 +1,8 @@
+# Copia a ~/.config/odoo-mcp/production.toml (permisos 600).
+# Instancia Odoo de PRODUCCIÓN — ver docs/MULTI-INSTANCE.md
+
+[odoo]
+url = "https://mi-empresa.odoo.com"
+database = "produccion"
+username = "tu-usuario@ejemplo.com"
+api_key = "PEGA_AQUI_TU_API_KEY"

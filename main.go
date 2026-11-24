@@ -146,7 +146,14 @@ func run(configPath string) error {
 		&mcp.Implementation{Name: serverName, Version: serverVersion},
 		nil,
 	)
-	tools.Register(server, client, tools.Options{AllowUnconfirmed: cfg.AllowUnconfirmedWrites()})
+	sc, err := cfg.ProjectScope()
+	if err != nil {
+		return err
+	}
+	tools.Register(server, client, tools.Options{
+		Scope:            sc,
+		AllowUnconfirmed: cfg.AllowUnconfirmedWrites(),
+	})
 
 	ctx := context.Background()
 	return server.Run(ctx, &mcp.StdioTransport{})

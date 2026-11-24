@@ -11,6 +11,10 @@ Puedes usarlo de dos formas equivalentes:
 
 Registro en clientes (Cursor, Claude Code, Kiro, Codex, OpenCode…): [docs/CLIENTES.md](docs/CLIENTES.md).
 
+Limitar un repo a **uno o varios proyectos** (`ODOO_PROJECT_IDS`): [docs/WORKSPACE-SCOPING.md](docs/WORKSPACE-SCOPING.md).
+
+**Prod + staging** en la misma máquina (varios servidores MCP): [docs/MULTI-INSTANCE.md](docs/MULTI-INSTANCE.md).
+
 ## Requisitos en Odoo
 
 - Módulo **Proyecto** instalado.

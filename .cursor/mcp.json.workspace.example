@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "odoo-mcp",
+      "args": ["-config", "/home/TU_USUARIO/.config/odoo-mcp/config.toml"],
+      "env": {
+        "ODOO_PROJECT_IDS": "42"
+      }
+    }
+  }
+}

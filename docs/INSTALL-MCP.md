@@ -13,6 +13,14 @@
 
 [CLIENTES.md](CLIENTES.md) — Cursor, Kiro, VS Code, Claude Code, Codex, OpenCode (Docker y binario).
 
+## Un proyecto por repositorio
+
+[WORKSPACE-SCOPING.md](WORKSPACE-SCOPING.md) — credenciales globales + `ODOO_PROJECT_IDS` commiteable por carpeta.
+
+## Producción y pruebas (varias instancias Odoo)
+
+[MULTI-INSTANCE.md](MULTI-INSTANCE.md) — varios servidores MCP (`odoo-production`, `odoo-staging`) en la misma máquina.
+
 ## Desarrollo local
 
 ```bash

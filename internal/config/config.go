@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-
 	"github.com/pelletier/go-toml/v2"
+
+	"odoo_mcp/internal/scope"
 )
 
 type Config struct {
 	Odoo   OdooConfig   `toml:"odoo"`
 	Server ServerConfig `toml:"server"`
+
+	projectIDEnvErr error
 }
 
 // ServerConfig configura el comportamiento del servidor MCP.
@@ -21,6 +24,11 @@ type ServerConfig struct {
 	//   - "optional": sin soporte en el cliente, ejecuta sin confirmar; si lo
 	//     soporta, sigue pidiendo confirmación.
 	ConfirmWrites string `toml:"confirm_writes"`
+	// ProjectIDs enlaza el MCP a uno o varios proyectos (vacío = sin límite).
+	// En workspace suele venir de ODOO_PROJECT_IDS en mcp.json.
+	ProjectIDs []int `toml:"project_ids"`
+	// ProjectID: atajo TOML para un solo proyecto (se fusiona en project_ids).
+	ProjectID int `toml:"project_id"`
 }
 
 // OdooConfig se carga desde config.toml (ver config.example.toml).
@@ -53,6 +61,9 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.applyEnv()
+	if cfg.projectIDEnvErr != nil {
+		return nil, cfg.projectIDEnvErr
+	}
 	cfg.normalize()
 	if err := cfg.validate(); err != nil {
 		if missing {
@@ -66,6 +77,9 @@ func Load(path string) (*Config, error) {
 func (c *Config) normalize() {
 	if c.Server.ConfirmWrites == "" {
 		c.Server.ConfirmWrites = "required"
+	}
+	if len(c.Server.ProjectIDs) == 0 && c.Server.ProjectID > 0 {
+		c.Server.ProjectIDs = []int{c.Server.ProjectID}
 	}
 }
 
@@ -88,6 +102,15 @@ func (c *Config) applyEnv() {
 	if v := os.Getenv("ODOO_MCP_CONFIRM_WRITES"); v != "" {
 		c.Server.ConfirmWrites = v
 	}
+	if v, ok := os.LookupEnv("ODOO_PROJECT_IDS"); ok {
+		sc, err := scope.Parse(v)
+		if err != nil {
+			c.projectIDEnvErr = fmt.Errorf("ODOO_PROJECT_IDS: %w", err)
+			return
+		}
+		c.Server.ProjectIDs = sc.IDs()
+		c.Server.ProjectID = 0
+	}
 }
 
 func (c *Config) validate() error {
@@ -109,7 +132,20 @@ func (c *Config) validate() error {
 	if c.Odoo.Secret() == "" {
 		return fmt.Errorf("credencial requerida: odoo.api_key (recomendado), odoo.password, o variables ODOO_API_KEY / ODOO_PASSWORD")
 	}
+	if c.Server.ProjectID < 0 {
+		return fmt.Errorf("server.project_id debe ser >= 0")
+	}
+	for _, id := range c.Server.ProjectIDs {
+		if id <= 0 {
+			return fmt.Errorf("server.project_ids contiene id inválido: %d", id)
+		}
+	}
 	return nil
+}
+
+// ProjectScope devuelve el alcance de proyectos efectivo.
+func (c *Config) ProjectScope() (scope.Scope, error) {
+	return scope.New(c.Server.ProjectIDs)
 }
 
 // AllowUnconfirmedWrites es true cuando confirm_writes = "optional".

@@ -36,6 +36,10 @@ archives:
     files:
       - config.example.toml
       - config/odoo-mcp.env.example
+      - config/production.example.toml
+      - config/staging.example.toml
+      - config/odoo-mcp.production.env.example
+      - config/odoo-mcp.staging.env.example
 
 checksum:
   name_template: checksums-{{ .Version }}.txt

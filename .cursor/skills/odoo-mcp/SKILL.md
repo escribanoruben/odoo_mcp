@@ -36,7 +36,12 @@ Confirma con el usuario también cuando el **contexto** sea ambiguo (proyecto eq
 
 - Solo herramientas expuestas por este MCP (no facturación, CRM genérico, etc., salvo que esté en el módulo Proyecto).
 - No inventes IDs: siempre obténlos de `list_projects` / `list_tasks` / `get_task`.
+- Si `odoo_scope.mode` es `bound`, solo usa `project_ids` listados; con un solo id `create_task` puede omitir `project_id`; con varios, `project_id` es obligatorio.
+
+## Varias instancias Odoo
+
+Si el cliente expone `odoo-production` y `odoo-staging`, **no mezcles**: usa solo el servidor que el usuario pida (por defecto staging en repos de desarrollo salvo que digan producción).
 
 ## Más contexto
 
-[README.md](../../../README.md) · [CLIENTES.md](../../../docs/CLIENTES.md)
+[README.md](../../../README.md) · [CLIENTES.md](../../../docs/CLIENTES.md) · [MULTI-INSTANCE.md](../../../docs/MULTI-INSTANCE.md)

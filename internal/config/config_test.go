@@ -9,7 +9,7 @@ import (
 
 func clearOdooEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD", "ODOO_MCP_CONFIRM_WRITES"} {
+	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD", "ODOO_MCP_CONFIRM_WRITES", "ODOO_PROJECT_IDS"} {
 		t.Setenv(k, "")
 	}
 }
@@ -187,5 +187,61 @@ confirm_writes = "never"
 
 	if _, err := Load(path); err == nil {
 		t.Fatal("esperaba error con confirm_writes inválido")
+	}
+}
+
+func TestLoad_ProjectIDFromEnv(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODOO_PROJECT_IDS", "42")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.ProjectIDs) != 1 || cfg.Server.ProjectIDs[0] != 42 {
+		t.Fatalf("ProjectIDs = %v", cfg.Server.ProjectIDs)
+	}
+	sc, err := cfg.ProjectScope()
+	if err != nil || !sc.Bound() || len(sc.IDs()) != 1 || sc.IDs()[0] != 42 {
+		t.Fatalf("scope: %+v %v", sc.IDs(), err)
+	}
+}
+
+func TestLoad_ProjectIDsFromEnv(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODOO_PROJECT_IDS", "42, 57")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.ProjectIDs) != 2 {
+		t.Fatalf("ProjectIDs = %v", cfg.Server.ProjectIDs)
+	}
+	sc, _ := cfg.ProjectScope()
+	if !sc.Allows(57) || sc.Allows(99) {
+		t.Fatal("Allows")
 	}
 }
