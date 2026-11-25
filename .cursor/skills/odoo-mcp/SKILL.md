@@ -16,8 +16,9 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 2. **`list_users`** con `search` — resuelve nombres (p. ej. Jacek) antes de `user_ids` en create/update.
 3. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
 4. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
-5. Para trabajo puntual → **`get_task`** con `task_id`.
-6. Listados amplios → **`list_tasks`** (`project_id`, `assigned_user_id`, `open_only` para pendientes; las filas incluyen `assignees`).
+5. Metadatos de una tarea → **`get_task`** con `task_id` (sin `include_description` por defecto).
+6. Listados / búsqueda → **`list_tasks`**. No uses `include_description` salvo necesidad: las descripciones Odoo llevan Html y a veces imágenes en base64 enormes. Para buscar texto: `search` (filtra en servidor por título y descripción sin traer el Html). Filtros: `project_id`, `assigned_user_id`, `open_only`, `limit`.
+7. Cuerpo Html de una tarea → **`get_task`** con `include_description: true`.
 
 ## Escrituras
 

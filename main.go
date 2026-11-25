@@ -119,7 +119,7 @@ func createTaskCLI(configPath string, projectID int, name string) error {
 	if err != nil {
 		return err
 	}
-	task, err := client.GetTask(context.Background(), id)
+	task, err := client.GetTask(context.Background(), id, true)
 	if err != nil {
 		fmt.Printf("Tarea creada con id=%d\n", id)
 		return nil

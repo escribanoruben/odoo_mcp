@@ -15,7 +15,7 @@ import (
 type OdooClient interface {
 	ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error)
 	ListTasks(ctx context.Context, p odoo.ListTasksParams) ([]map[string]interface{}, error)
-	GetTask(ctx context.Context, taskID int) (map[string]interface{}, error)
+	GetTask(ctx context.Context, taskID int, includeDescription bool) (map[string]interface{}, error)
 	CreateTask(ctx context.Context, v odoo.CreateTaskValues) (int, error)
 	UpdateTask(ctx context.Context, taskID int, v odoo.UpdateTaskValues) error
 	ListTaskStages(ctx context.Context, projectID int) ([]map[string]interface{}, error)
@@ -33,10 +33,13 @@ type listTasksInput struct {
 	Limit          float64 `json:"limit,omitempty" jsonschema:"Máximo de tareas (por defecto 50, tope 200)"`
 	AssignedUserID float64 `json:"assigned_user_id,omitempty" jsonschema:"Solo tareas asignadas a este res.users id (campo user_ids)"`
 	OpenOnly       bool    `json:"open_only,omitempty" jsonschema:"Si true, solo tareas activas en etapas no cerradas (útiles como pendientes)"`
+	Search               string `json:"search,omitempty" jsonschema:"Texto a buscar (ilike en título y descripción en Odoo; no descarga el HTML si include_description es false)"`
+	IncludeDescription   bool   `json:"include_description,omitempty" jsonschema:"Si true, incluye description (Html pesado). Por defecto false en listados"`
 }
 
 type getTaskInput struct {
-	TaskID float64 `json:"task_id" jsonschema:"ID numérico de la tarea en Odoo"`
+	TaskID             float64 `json:"task_id" jsonschema:"ID numérico de la tarea en Odoo"`
+	IncludeDescription bool    `json:"include_description,omitempty" jsonschema:"Si true, incluye description completa (puede llevar imágenes base64). Por defecto false"`
 }
 
 type createTaskInput struct {
@@ -83,13 +86,13 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_tasks",
-		Description: "Lista tareas (project.task), opcionalmente por project_id, assigned_user_id (res.users) y open_only (pendientes). Incluye assignees, kanban_column_id y kanban_column_name.",
+		Description: "Lista tareas (project.task): project_id, assigned_user_id, open_only, search (texto en servidor sin cargar description por defecto). Incluye assignees y columna kanban. Usa include_description solo si necesitas el Html.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleListTasks(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_task",
-		Description: "Obtiene el detalle de una tarea por task_id, con kanban_column_id/name para la columna del tablero.",
+		Description: "Detalle de una tarea por task_id (kanban, assignees). Por defecto sin description; include_description=true para el Html completo.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleGetTask(client, opts))
 
@@ -181,10 +184,12 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 			return toolError(err)
 		}
 		tasks, err := client.ListTasks(ctx, odoo.ListTasksParams{
-			ProjectID:      filter,
-			Limit:          int(in.Limit),
-			AssignedUserID: int(in.AssignedUserID),
-			OpenOnly:       in.OpenOnly,
+			ProjectID:          filter,
+			Limit:              int(in.Limit),
+			AssignedUserID:     int(in.AssignedUserID),
+			OpenOnly:           in.OpenOnly,
+			Search:             in.Search,
+			IncludeDescription: in.IncludeDescription,
 		})
 		if err != nil {
 			return toolError(err)
@@ -229,7 +234,7 @@ func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskIn
 		if in.TaskID <= 0 {
 			return toolError(fmt.Errorf("task_id es obligatorio"))
 		}
-		task, err := client.GetTask(ctx, int(in.TaskID))
+		task, err := client.GetTask(ctx, int(in.TaskID), in.IncludeDescription)
 		if err != nil {
 			return toolError(err)
 		}
@@ -309,7 +314,7 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if err != nil {
 			return toolError(err)
 		}
-		task, err := client.GetTask(ctx, id)
+		task, err := client.GetTask(ctx, id, false)
 		if err != nil {
 			return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope, opts.SessionUser))
 		}
@@ -332,7 +337,7 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		}
 		var preTask map[string]interface{}
 		if opts.Scope.Bound() || opts.Backup != nil {
-			task, err := client.GetTask(ctx, int(in.TaskID))
+			task, err := client.GetTask(ctx, int(in.TaskID), false)
 			if err != nil {
 				return toolError(err)
 			}
@@ -348,7 +353,7 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		}
 		if opts.Backup != nil {
 			if preTask == nil {
-				task, err := client.GetTask(ctx, int(in.TaskID))
+				task, err := client.GetTask(ctx, int(in.TaskID), false)
 				if err != nil {
 					return toolError(fmt.Errorf("backup guard: %w", err))
 				}
@@ -389,7 +394,7 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if err := client.UpdateTask(ctx, int(in.TaskID), uv); err != nil {
 			return toolError(err)
 		}
-		task, err := client.GetTask(ctx, int(in.TaskID))
+		task, err := client.GetTask(ctx, int(in.TaskID), false)
 		if err != nil {
 			return textResult(map[string]interface{}{"updated": true, "task_id": int(in.TaskID)})
 		}
