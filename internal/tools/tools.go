@@ -62,6 +62,9 @@ type listStagesInput struct {
 
 // Register declara las herramientas MCP.
 func Register(server *mcp.Server, client OdooClient, opts Options) {
+	if opts.kanban == nil {
+		opts.kanban = newKanbanContext(client)
+	}
 	registerBackupTools(server, opts.Backup, opts)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_projects",
@@ -108,6 +111,7 @@ type Options struct {
 	AllowUnconfirmed bool
 	// Backup habilita tools de snapshot y guards previos a escrituras (nil = desactivado).
 	Backup BackupService
+	kanban   *kanbanContext
 }
 
 func withScope(payload any, s scope.Scope) any {
@@ -178,7 +182,22 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 			}
 			tasks = filtered
 		}
-		return textResult(withScope(enrichTasks(tasks), opts.Scope))
+		usesByProject := make(map[int]bool)
+		for _, t := range tasks {
+			pid := projectIDFromRecord(t)
+			if pid <= 0 {
+				continue
+			}
+			if _, seen := usesByProject[pid]; seen {
+				continue
+			}
+			uses, err := opts.kanban.projectUsesProjectKanban(ctx, pid)
+			if err != nil {
+				return toolError(err)
+			}
+			usesByProject[pid] = uses
+		}
+		return textResult(withScope(enrichTasks(tasks, usesByProject), opts.Scope))
 	}
 }
 
@@ -194,7 +213,12 @@ func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskIn
 		if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(enrichTask(task), opts.Scope))
+		pid := projectIDFromRecord(task)
+		uses, err := opts.kanban.projectUsesProjectKanban(ctx, pid)
+		if err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope))
 	}
 }
 
@@ -259,7 +283,12 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if err != nil {
 			return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope))
 		}
-		return textResult(withScope(enrichTask(task), opts.Scope))
+		pid := projectIDFromRecord(task)
+		uses, err := opts.kanban.projectUsesProjectKanban(ctx, pid)
+		if err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope))
 	}
 }
 
@@ -326,7 +355,12 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if err != nil {
 			return textResult(map[string]interface{}{"updated": true, "task_id": int(in.TaskID)})
 		}
-		return textResult(withScope(enrichTask(task), opts.Scope))
+		pid := projectIDFromRecord(task)
+		uses, err := opts.kanban.projectUsesProjectKanban(ctx, pid)
+		if err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope))
 	}
 }
 

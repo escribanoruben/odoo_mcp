@@ -266,8 +266,8 @@ func (c *Client) CreateTask(ctx context.Context, v CreateTaskValues) (int, error
 		vals["description"] = v.Description
 	}
 	if v.StageID > 0 {
-		vals["stage_id"] = v.StageID
 		vals["personal_stage_type_id"] = v.StageID
+		vals["stage_id"] = v.StageID
 	}
 	if v.Priority != "" {
 		vals["priority"] = v.Priority

@@ -13,7 +13,7 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 ## Flujo recomendado
 
 1. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
-2. Columna kanban: en tareas usa **`kanban_column_name`** / `kanban_column_id` (en Odoo reciente viene de `personal_stage_type_id`; `stage_id` puede ser false). Para ids de columnas → **`list_task_stages`** con `project_id`.
+2. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
 3. Para trabajo puntual → **`get_task`** con `task_id`.
 4. Listados amplios → **`list_tasks`** (filtra con `project_id` cuando lo sepas).
 

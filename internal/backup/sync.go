@@ -145,7 +145,7 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 			if err := readJSON(filepath.Join(projectDir, e.Name()), &task); err != nil {
 				continue
 			}
-			if sid, _, ok := odoo.KanbanColumn(task); ok && sid > 0 {
+			if sid, _, ok := odoo.KanbanColumnLegacy(task); ok && sid > 0 {
 				stageIDs[sid] = struct{}{}
 			}
 			for _, uid := range intSliceFromAny(task["user_ids"]) {
