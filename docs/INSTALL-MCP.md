@@ -13,6 +13,8 @@
 
 [CLIENTES.md](CLIENTES.md) — Cursor, Kiro, VS Code, Claude Code, Codex, OpenCode (Docker y binario).
 
+Guía dedicada **Kiro + Docker**: [INSTALL-KIRO-DOCKER.md](INSTALL-KIRO-DOCKER.md).
+
 ## Un proyecto por repositorio
 
 [WORKSPACE-SCOPING.md](WORKSPACE-SCOPING.md) — credenciales globales + `ODOO_PROJECT_IDS` commiteable por carpeta.

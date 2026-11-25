@@ -41,7 +41,7 @@ El proceso MCP no necesita capabilities extra; reduce superficie si el contenedo
 
 ### Kiro
 
-`~/.kiro/settings/mcp.json` — mismo JSON que Cursor.
+`~/.kiro/settings/mcp.json` — mismo JSON que Cursor. Guía paso a paso: [INSTALL-KIRO-DOCKER.md](INSTALL-KIRO-DOCKER.md).
 
 ### VS Code (Copilot / MCP)
 
