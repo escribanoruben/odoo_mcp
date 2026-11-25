@@ -73,6 +73,13 @@ func TestUpdateTaskSummaryClearAssignees(t *testing.T) {
 	}
 }
 
+func TestUpdateTaskSummaryClearTags(t *testing.T) {
+	s := updateTaskSummary(updateTaskInput{TaskID: 5, SetTagIDs: true})
+	if !strings.Contains(s, "quitar todas las etiquetas") {
+		t.Errorf("summary %q debería mencionar quitar etiquetas", s)
+	}
+}
+
 func TestUpdateTaskSummaryArchivar(t *testing.T) {
 	s := updateTaskSummary(updateTaskInput{TaskID: 12, Name: "Nuevo título", SetActive: true})
 	for _, want := range []string{"tarea 12", "name: \"Nuevo título\"", "ARCHIVAR"} {

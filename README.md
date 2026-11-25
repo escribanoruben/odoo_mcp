@@ -43,11 +43,12 @@ odoo-mcp -list-projects
 | `get_session_user` | `res.users` id de la sesión (usuario de la API key) |
 | `list_users` | Usuarios internos (`search` por nombre) |
 | `list_projects` | Proyectos visibles |
-| `list_tasks` | Tareas (`search`, filtros; sin `description` por defecto; `include_description` opcional) |
-| `get_task` | Detalle (`include_description` opcional para el Html) |
+| `list_task_tags` | Etiquetas existentes (`project.tags`; solo lectura) |
+| `list_tasks` | Tareas (`search`, `tag_ids`, filtros; sin `description` por defecto) |
+| `get_task` | Detalle (`tags`, `color`; `include_description` opcional) |
 | `list_task_stages` | Columnas Kanban de un proyecto |
-| `create_task` | Nueva tarea (con confirmación) |
-| `update_task` | Actualizar o archivar (con confirmación) |
+| `create_task` | Nueva tarea (`tag_ids`, `color`; con confirmación) |
+| `update_task` | Actualizar, etiquetas, color o archivar (con confirmación) |
 
 ### Confirmación de escrituras (elicitation)
 

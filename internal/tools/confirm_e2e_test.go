@@ -54,6 +54,14 @@ func (c *recordingClient) ListTaskStages(ctx context.Context, projectID int) ([]
 	return nil, nil
 }
 
+func (c *recordingClient) ListTaskTags(ctx context.Context, search string, limit int) ([]map[string]interface{}, error) {
+	return nil, nil
+}
+
+func (c *recordingClient) ReadTaskTagsByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
+	return nil, nil
+}
+
 // callCreateTask monta un servidor MCP con transporte en memoria y llama a create_task.
 func callCreateTask(t *testing.T, handler func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error)) (*mcp.CallToolResult, *recordingClient) {
 	t.Helper()
