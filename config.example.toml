@@ -27,3 +27,10 @@ api_key = "PEGA_AQUI_TU_API_KEY"
 #
 # En Docker: ODOO_MCP_CONFIRM_WRITES=required|optional
 # confirm_writes = "required"
+
+# Snapshots git locales (backup v1). Por defecto desactivado; activar en producción.
+# [backup]
+# enabled = true
+# dir = ""              # vacío → $XDG_DATA_HOME/odoo-mcp/snapshots/<store-id>/<scope-key>/
+# keep = 20               # commits listados en list_snapshots
+# guard_writes = "light"  # off | light (pre-mutación en update_task) | full (delta en 1ª escritura)

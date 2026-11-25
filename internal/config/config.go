@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strconv"
+	"strings"
+
 	"github.com/pelletier/go-toml/v2"
 
 	"odoo_mcp/internal/scope"
@@ -13,6 +16,7 @@ import (
 type Config struct {
 	Odoo   OdooConfig   `toml:"odoo"`
 	Server ServerConfig `toml:"server"`
+	Backup BackupConfig `toml:"backup"`
 
 	projectIDEnvErr error
 }
@@ -65,6 +69,7 @@ func Load(path string) (*Config, error) {
 		return nil, cfg.projectIDEnvErr
 	}
 	cfg.normalize()
+	cfg.Backup.applyDefaults()
 	if err := cfg.validate(); err != nil {
 		if missing {
 			return nil, fmt.Errorf("config file %q not found: %w", path, err)
@@ -111,9 +116,21 @@ func (c *Config) applyEnv() {
 		c.Server.ProjectIDs = sc.IDs()
 		c.Server.ProjectID = 0
 	}
+	if v, ok := os.LookupEnv("ODOO_MCP_BACKUP_DIR"); ok && v != "" {
+		c.Backup.Dir = v
+	}
+	if v, ok := os.LookupEnv("ODOO_MCP_BACKUP_ENABLED"); ok {
+		enabled, err := strconv.ParseBool(strings.TrimSpace(v))
+		if err == nil {
+			c.Backup.Enabled = &enabled
+		}
+	}
 }
 
 func (c *Config) validate() error {
+	if err := c.Backup.Validate(); err != nil {
+		return err
+	}
 	switch c.Server.ConfirmWrites {
 	case "required", "optional":
 		// ok

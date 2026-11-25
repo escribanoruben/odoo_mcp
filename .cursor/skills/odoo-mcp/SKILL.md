@@ -13,7 +13,7 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 ## Flujo recomendado
 
 1. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
-2. Si necesitas columna kanban o `stage_id` → **`list_task_stages`** con `project_id`.
+2. Columna kanban: en tareas usa **`kanban_column_name`** / `kanban_column_id` (en Odoo reciente viene de `personal_stage_type_id`; `stage_id` puede ser false). Para ids de columnas → **`list_task_stages`** con `project_id`.
 3. Para trabajo puntual → **`get_task`** con `task_id`.
 4. Listados amplios → **`list_tasks`** (filtra con `project_id` cuando lo sepas).
 
@@ -41,6 +41,12 @@ Confirma con el usuario también cuando el **contexto** sea ambiguo (proyecto eq
 ## Varias instancias Odoo
 
 Si el cliente expone `odoo-production` y `odoo-staging`, **no mezcles**: usa solo el servidor que el usuario pida (por defecto staging en repos de desarrollo salvo que digan producción).
+
+## Backup (v1)
+
+Si `backup.enabled = true`, hay `create_snapshot`, `list_snapshots` y `get_snapshot_task`. El snapshot es **copia de seguridad git**, no sustituye consultas a Odoo. Antes de escrituras destructivas en producción, ejecuta `create_snapshot` o usa `guard_writes`.
+
+Ver [BACKUP-SNAPSHOTS.md](../../../docs/BACKUP-SNAPSHOTS.md).
 
 ## Más contexto
 

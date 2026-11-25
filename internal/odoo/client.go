@@ -16,9 +16,21 @@ const (
 	modelProject     = "project.project"
 	modelTask        = "project.task"
 	modelTaskStage   = "project.task.type"
+	modelUser        = "res.users"
 	defaultTaskLimit = 50
 	maxTaskLimit     = 200
 )
+
+var taskListFields = []string{
+	"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
+	"priority", "date_deadline", "user_ids", "tag_ids", "active",
+}
+
+var taskDetailFields = []string{
+	"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
+	"priority", "date_deadline", "user_ids", "tag_ids", "active",
+	"parent_id", "child_ids",
+}
 
 // Client habla con la API JSON-RPC externa de Odoo (/jsonrpc).
 type Client struct {
@@ -197,10 +209,7 @@ func (c *Client) ListTasks(ctx context.Context, projectID int, limit int) ([]map
 		domain = append(domain, []interface{}{"project_id", "=", projectID})
 	}
 	raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
-		"fields": []string{
-			"id", "name", "description", "project_id", "stage_id", "priority",
-			"date_deadline", "user_ids", "tag_ids", "active",
-		},
+		"fields": taskListFields,
 		"limit": limit,
 		"order": "priority desc, id desc",
 	})
@@ -215,11 +224,7 @@ func (c *Client) GetTask(ctx context.Context, taskID int) (map[string]interface{
 	raw, err := c.executeKW(ctx, modelTask, "read", []interface{}{
 		[]int{taskID},
 	}, map[string]interface{}{
-		"fields": []string{
-			"id", "name", "description", "project_id", "stage_id", "priority",
-			"date_deadline", "user_ids", "tag_ids", "active",
-			"parent_id", "child_ids",
-		},
+		"fields": taskDetailFields,
 	})
 	if err != nil {
 		return nil, err
@@ -262,6 +267,7 @@ func (c *Client) CreateTask(ctx context.Context, v CreateTaskValues) (int, error
 	}
 	if v.StageID > 0 {
 		vals["stage_id"] = v.StageID
+		vals["personal_stage_type_id"] = v.StageID
 	}
 	if v.Priority != "" {
 		vals["priority"] = v.Priority
@@ -309,6 +315,7 @@ func (c *Client) UpdateTask(ctx context.Context, taskID int, v UpdateTaskValues)
 	}
 	if v.StageID != nil {
 		vals["stage_id"] = *v.StageID
+		vals["personal_stage_type_id"] = *v.StageID
 	}
 	if v.Priority != nil {
 		vals["priority"] = *v.Priority
@@ -341,11 +348,114 @@ func (c *Client) UpdateTask(ctx context.Context, taskID int, v UpdateTaskValues)
 	return nil
 }
 
-// ListTaskStages devuelve etapas (columnas kanban) de un proyecto.
+// SearchTaskTimestamps lista id y write_date de todas las tareas de un proyecto (paginado).
+func (c *Client) SearchTaskTimestamps(ctx context.Context, projectID int) ([]map[string]interface{}, error) {
+	if projectID <= 0 {
+		return nil, fmt.Errorf("project_id es obligatorio")
+	}
+	domain := []interface{}{[]interface{}{"project_id", "=", projectID}}
+	var all []map[string]interface{}
+	offset := 0
+	for {
+		raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
+			"fields": []string{"id", "write_date", "active"},
+			"limit":  maxTaskLimit,
+			"offset": offset,
+			"order":  "id asc",
+		})
+		if err != nil {
+			return nil, err
+		}
+		batch, err := decodeRecordList(raw)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, batch...)
+		if len(batch) < maxTaskLimit {
+			break
+		}
+		offset += maxTaskLimit
+	}
+	return all, nil
+}
+
+// ReadTasks lee varias tareas por ID en una sola llamada.
+func (c *Client) ReadTasks(ctx context.Context, ids []int, fields []string) ([]map[string]interface{}, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if len(fields) == 0 {
+		fields = []string{
+			"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
+			"priority", "date_deadline", "user_ids", "active", "write_date",
+		}
+	}
+	raw, err := c.executeKW(ctx, modelTask, "read", []interface{}{ids}, map[string]interface{}{
+		"fields": fields,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
+}
+
+// ReadProject obtiene un proyecto por ID.
+func (c *Client) ReadProject(ctx context.Context, projectID int) (map[string]interface{}, error) {
+	raw, err := c.executeKW(ctx, modelProject, "read", []interface{}{
+		[]int{projectID},
+	}, map[string]interface{}{
+		"fields": []string{"id", "name", "active", "user_id", "date_start", "date"},
+	})
+	if err != nil {
+		return nil, err
+	}
+	records, err := decodeRecordList(raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(records) == 0 {
+		return nil, fmt.Errorf("proyecto %d no encontrado", projectID)
+	}
+	return records[0], nil
+}
+
+// ReadUsers exporta id y nombre (sin email/login).
+func (c *Client) ReadUsers(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	raw, err := c.executeKW(ctx, modelUser, "read", []interface{}{ids}, map[string]interface{}{
+		"fields": []string{"id", "name"},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
+}
+
+// ReadTaskStagesByIDs lee etapas kanban por ID.
+func (c *Client) ReadTaskStagesByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	raw, err := c.executeKW(ctx, modelTaskStage, "read", []interface{}{ids}, map[string]interface{}{
+		"fields": []string{"id", "name", "sequence", "project_ids"},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
+}
+
 func (c *Client) ListTaskStages(ctx context.Context, projectID int) ([]map[string]interface{}, error) {
 	domain := []interface{}{}
 	if projectID > 0 {
-		domain = append(domain, []interface{}{"project_ids", "in", []int{projectID}})
+		// Etapas del proyecto o compartidas (project_ids vacío), típico en kanban personal.
+		domain = []interface{}{
+			"|",
+			[]interface{}{"project_ids", "=", false},
+			[]interface{}{"project_ids", "in", []int{projectID}},
+		}
 	}
 	raw, err := c.executeKW(ctx, modelTaskStage, "search_read", []interface{}{domain}, map[string]interface{}{
 		"fields": []string{"id", "name", "sequence", "project_ids"},
