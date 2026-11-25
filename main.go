@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"odoo_mcp/internal/backup"
 	"odoo_mcp/internal/config"
 	"odoo_mcp/internal/odoo"
 	"odoo_mcp/internal/tools"
@@ -150,9 +151,17 @@ func run(configPath string) error {
 	if err != nil {
 		return err
 	}
+	var backupSvc tools.BackupService
+	if store, err := backup.NewStoreFromConfig(configPath, cfg, client); err != nil {
+		return fmt.Errorf("backup: %w", err)
+	} else if store != nil {
+		backupSvc = store
+	}
+
 	tools.Register(server, client, tools.Options{
 		Scope:            sc,
 		AllowUnconfirmed: cfg.AllowUnconfirmedWrites(),
+		Backup:           backupSvc,
 	})
 
 	ctx := context.Background()

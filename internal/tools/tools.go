@@ -38,7 +38,7 @@ type createTaskInput struct {
 	Name         string  `json:"name" jsonschema:"Título de la tarea"`
 	ProjectID    float64 `json:"project_id" jsonschema:"ID del proyecto al que pertenece"`
 	Description  string  `json:"description,omitempty" jsonschema:"Descripción HTML o texto"`
-	StageID      float64 `json:"stage_id,omitempty" jsonschema:"ID de etapa (columna kanban)"`
+	StageID      float64 `json:"stage_id,omitempty" jsonschema:"ID de etapa/columna kanban (project.task.type; en listados ver kanban_column_name)"`
 	Priority     string  `json:"priority,omitempty" jsonschema:"Prioridad Odoo: 0 normal, 1 alta, 2 urgente (string)"`
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Fecha límite (YYYY-MM-DD)"`
 	UserIDs      []int   `json:"user_ids,omitempty" jsonschema:"IDs de usuarios asignados (res.users)"`
@@ -62,6 +62,7 @@ type listStagesInput struct {
 
 // Register declara las herramientas MCP.
 func Register(server *mcp.Server, client OdooClient, opts Options) {
+	registerBackupTools(server, opts.Backup, opts)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_projects",
 		Description: "Lista proyectos de Odoo (módulo Proyecto) accesibles con el usuario configurado.",
@@ -70,13 +71,13 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_tasks",
-		Description: "Lista tareas (project.task), opcionalmente filtradas por project_id.",
+		Description: "Lista tareas (project.task), opcionalmente filtradas por project_id. Incluye kanban_column_id y kanban_column_name (columna kanban efectiva).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleListTasks(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_task",
-		Description: "Obtiene el detalle de una tarea por task_id.",
+		Description: "Obtiene el detalle de una tarea por task_id, con kanban_column_id/name para la columna del tablero.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleGetTask(client, opts))
 
@@ -105,6 +106,8 @@ type Options struct {
 	// confirmar en lugar de abortar. Por defecto es false (fallback seguro:
 	// abortar con error). Equivale a server.confirm_writes = "optional".
 	AllowUnconfirmed bool
+	// Backup habilita tools de snapshot y guards previos a escrituras (nil = desactivado).
+	Backup BackupService
 }
 
 func withScope(payload any, s scope.Scope) any {
@@ -175,7 +178,7 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 			}
 			tasks = filtered
 		}
-		return textResult(withScope(tasks, opts.Scope))
+		return textResult(withScope(enrichTasks(tasks), opts.Scope))
 	}
 }
 
@@ -191,7 +194,7 @@ func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskIn
 		if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(task, opts.Scope))
+		return textResult(withScope(enrichTask(task), opts.Scope))
 	}
 }
 
@@ -235,6 +238,11 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if res, stop := guardWrite(ctx, req, createTaskSummary(in), opts); stop {
 			return res, nil, nil
 		}
+		if opts.Backup != nil {
+			if err := opts.Backup.GuardBeforeCreate(ctx); err != nil {
+				return toolError(err)
+			}
+		}
 		id, err := client.CreateTask(ctx, odoo.CreateTaskValues{
 			Name:         in.Name,
 			ProjectID:    int(in.ProjectID),
@@ -247,7 +255,11 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope))
+		task, err := client.GetTask(ctx, id)
+		if err != nil {
+			return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope))
+		}
+		return textResult(withScope(enrichTask(task), opts.Scope))
 	}
 }
 
@@ -256,17 +268,33 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if in.TaskID <= 0 {
 			return toolError(fmt.Errorf("task_id es obligatorio"))
 		}
-		if opts.Scope.Bound() {
+		var preTask map[string]interface{}
+		if opts.Scope.Bound() || opts.Backup != nil {
 			task, err := client.GetTask(ctx, int(in.TaskID))
 			if err != nil {
 				return toolError(err)
 			}
-			if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
-				return toolError(err)
+			preTask = task
+			if opts.Scope.Bound() {
+				if err := opts.Scope.CheckAccess(projectIDFromRecord(task)); err != nil {
+					return toolError(err)
+				}
 			}
 		}
 		if res, stop := guardWrite(ctx, req, updateTaskSummary(in), opts); stop {
 			return res, nil, nil
+		}
+		if opts.Backup != nil {
+			if preTask == nil {
+				task, err := client.GetTask(ctx, int(in.TaskID))
+				if err != nil {
+					return toolError(fmt.Errorf("backup guard: %w", err))
+				}
+				preTask = task
+			}
+			if err := opts.Backup.GuardBeforeUpdate(ctx, preTask); err != nil {
+				return toolError(err)
+			}
 		}
 		uv := odoo.UpdateTaskValues{}
 		if in.Name != "" {
@@ -298,7 +326,7 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if err != nil {
 			return textResult(map[string]interface{}{"updated": true, "task_id": int(in.TaskID)})
 		}
-		return textResult(withScope(task, opts.Scope))
+		return textResult(withScope(enrichTask(task), opts.Scope))
 	}
 }
 
