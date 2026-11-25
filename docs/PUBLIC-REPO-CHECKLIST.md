@@ -8,14 +8,18 @@
 
 ## Historial git
 
-Si en algún commit entró `.cursor/mcp.json` con rutas personales (`/home/...`), **sigue visible en el historial** aunque lo borres en un commit nuevo. Antes de hacer el repo público:
+No debe existir `.cursor/mcp.json` en el historial (solo plantillas `mcp.json.*.example`).
+
+Si reaparece en algún commit con rutas locales, purgar con:
 
 ```bash
-# Requiere git-filter-repo (o BFG)
 git filter-repo --path .cursor/mcp.json --invert-paths --force
+git remote add origin <url>
+git push --force --all origin
+git push --force --tags origin
 ```
 
-Luego `git push --force` a Forgejo (el push mirror replicará el historial en GitHub).
+Tras reescribir historial, sincroniza el espejo GitHub (force push o mirror) antes de publicar.
 
 ## Metadatos de commits
 

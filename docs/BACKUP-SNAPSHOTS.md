@@ -76,6 +76,6 @@ Los usuarios exportan solo `id` y `name` (sin email).
 2. Ver tarea: `get_snapshot_task` o `git show <commit>:projects/<pid>/tasks/<tid>.json`.
 3. Copiar campos relevantes a Odoo (UI o JSON-RPC); no hay `restore_task` en v1.
 
-## Homelab de prueba
+## Prueba manual
 
-Scope proyecto `2` con `ODOO_PROJECT_IDS=2`; tras `create_snapshot`, revisar `~/.local/share/odoo-mcp/snapshots/...`.
+Con `ODOO_PROJECT_IDS` acotando un proyecto de prueba, ejecuta `create_snapshot` y revisa `~/.local/share/odoo-mcp/snapshots/<store-id>/<scope-key>/`.

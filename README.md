@@ -69,3 +69,7 @@ make install   # ~/.local/bin/odoo-mcp
 ## Releases
 
 Versión con [Conventional Commits](https://www.conventionalcommits.org/) y `make release` ([detalle](docs/RELEASE.md)). Cada tag publica **binarios multi-plataforma** (GitHub Releases) y la **imagen** `ghcr.io/escribanoruben/odoo_mcp`.
+
+## Licencia
+
+[MIT](LICENSE).
