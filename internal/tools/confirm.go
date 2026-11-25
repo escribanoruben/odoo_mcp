@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"odoo_mcp/internal/odoo"
 )
 
 // errInputRequired indica que falta la confirmación del usuario y que el caller
@@ -123,7 +125,7 @@ func createTaskSummary(in createTaskInput) string {
 	fmt.Fprintf(&b, "- name: %q\n", in.Name)
 	fmt.Fprintf(&b, "- project_id: %d\n", int(in.ProjectID))
 	if in.Description != "" {
-		fmt.Fprintf(&b, "- description: %q\n", truncate(in.Description))
+		writeDescriptionSummary(&b, in.Description, in.DescriptionFormat)
 	}
 	if in.StageID > 0 {
 		fmt.Fprintf(&b, "- stage_id: %d\n", int(in.StageID))
@@ -148,7 +150,7 @@ func updateTaskSummary(in updateTaskInput) string {
 		fmt.Fprintf(&b, "- name: %q\n", in.Name)
 	}
 	if in.Description != "" {
-		fmt.Fprintf(&b, "- description: %q\n", truncate(in.Description))
+		writeDescriptionSummary(&b, in.Description, in.DescriptionFormat)
 	}
 	if in.StageID > 0 {
 		fmt.Fprintf(&b, "- stage_id: %d\n", int(in.StageID))
@@ -170,6 +172,22 @@ func updateTaskSummary(in updateTaskInput) string {
 		}
 	}
 	return b.String()
+}
+
+func writeDescriptionSummary(b *strings.Builder, raw, format string) {
+	fmt.Fprintf(b, "- description (%s): %q\n", descriptionFormatLabel(format), truncate(raw))
+	if format != "" && !strings.EqualFold(format, "html") {
+		if html, err := odoo.NormalizeDescription(raw, format); err == nil && html != raw {
+			fmt.Fprintf(b, "  → HTML enviado a Odoo: %q\n", truncate(html))
+		}
+	}
+}
+
+func descriptionFormatLabel(format string) string {
+	if strings.TrimSpace(format) == "" {
+		return "html"
+	}
+	return strings.ToLower(strings.TrimSpace(format))
 }
 
 // truncate limita valores largos (descripciones) en el resumen de confirmación.

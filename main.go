@@ -99,7 +99,7 @@ func listTasksCLI(configPath string, projectID int) error {
 	if err != nil {
 		return err
 	}
-	tasks, err := client.ListTasks(context.Background(), projectID, 50)
+	tasks, err := client.ListTasks(context.Background(), odoo.ListTasksParams{ProjectID: projectID, Limit: 50})
 	if err != nil {
 		return err
 	}
@@ -158,12 +158,17 @@ func run(configPath string) error {
 		backupSvc = store
 	}
 
+	ctx := context.Background()
+	sessionUser, err := client.GetSessionUser(ctx)
+	if err != nil {
+		return fmt.Errorf("session user: %w", err)
+	}
+
 	tools.Register(server, client, tools.Options{
 		Scope:            sc,
 		AllowUnconfirmed: cfg.AllowUnconfirmedWrites(),
 		Backup:           backupSvc,
+		SessionUser:      sessionUser,
 	})
-
-	ctx := context.Background()
 	return server.Run(ctx, &mcp.StdioTransport{})
 }

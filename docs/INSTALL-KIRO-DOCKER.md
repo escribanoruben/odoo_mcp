@@ -154,14 +154,147 @@ ODOO_URL=http://host.docker.internal:8069
 
 **Podman:** sustituye `docker` por `podman` y, si aplica, `http://host.containers.internal:8069` (ver [INSTALL-DOCKER.md](INSTALL-DOCKER.md)).
 
-## 7. Activar en Kiro
+## 7. Snapshots (`create_snapshot`) en Docker
+
+Las herramientas de backup son **opt-in**: si no activas backup, Kiro no verá `create_snapshot`, `list_snapshots` ni `get_snapshot_task`.
+
+Requisitos:
+
+1. `-e ODOO_MCP_BACKUP_ENABLED=true` (o `ODOO_MCP_BACKUP_ENABLED=true` en el `--env-file`).
+2. Volumen persistente y `-e ODOO_MCP_BACKUP_DIR=…` apuntando a la ruta **dentro** del contenedor.
+3. Identidad **git** para los commits (ver abajo). Sin `user.name` / `user.email`, `git commit` falla dentro del contenedor.
+
+En el host, crea el directorio de snapshots (vacío está bien):
+
+```bash
+mkdir -p ~/.config/odoo-mcp/snapshots
+```
+
+### Identidad git en el contenedor
+
+El binario intenta fijar `user.name` y `user.email` en el repo local al hacer `git init`, pero en **Docker + volumen montado** (sobre todo en **Windows**) a veces no puede escribir en `.git/config` del bind mount. Solución probada: un fichero de config global montado de solo lectura:
+
+Fichero `~/.config/odoo-mcp/gitconfig` (o `C:\Users\TU_USUARIO\.config\odoo-mcp\gitconfig`):
+
+```ini
+[user]
+	name = Tu Nombre
+	email = tu@email.com
+```
+
+En `args` del `docker run`:
+
+```text
+-v …/gitconfig:/.gitconfig:ro
+-e GIT_CONFIG_GLOBAL=/.gitconfig
+```
+
+Opcional pero recomendable en Docker: `-w /data/odoo-mcp-snapshots` (directorio de trabajo = raíz del backup).
+
+Detalle del diseño: [BACKUP-SNAPSHOTS.md](BACKUP-SNAPSHOTS.md). Plantilla JSON: [`.cursor/mcp.json.docker.snapshots.example`](../.cursor/mcp.json.docker.snapshots.example).
+
+### Ejemplo Linux (proyecto acotado + snapshots)
+
+```json
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--env-file",
+        "/home/TU_USUARIO/.config/odoo-mcp/credentials.env",
+        "-e",
+        "ODOO_PROJECT_IDS=42",
+        "-v",
+        "/home/TU_USUARIO/.config/odoo-mcp/snapshots:/data/odoo-mcp-snapshots",
+        "-v",
+        "/home/TU_USUARIO/.config/odoo-mcp/gitconfig:/.gitconfig:ro",
+        "-e",
+        "GIT_CONFIG_GLOBAL=/.gitconfig",
+        "-e",
+        "ODOO_MCP_BACKUP_ENABLED=true",
+        "-e",
+        "ODOO_MCP_BACKUP_DIR=/data/odoo-mcp-snapshots",
+        "-w",
+        "/data/odoo-mcp-snapshots",
+        "ghcr.io/escribanoruben/odoo_mcp:latest"
+      ]
+    }
+  }
+}
+```
+
+### Ejemplo Windows (Kiro + Docker Desktop)
+
+Misma estructura; rutas con doble barra en JSON y credenciales bajo `.config\odoo-mcp\`:
+
+```json
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--env-file",
+        "C:\\Users\\TU_USUARIO\\.config\\odoo-mcp\\credentials.env",
+        "-e",
+        "ODOO_PROJECT_IDS=1076",
+        "-v",
+        "C:\\Users\\TU_USUARIO\\.config\\odoo-mcp\\snapshots:/data/odoo-mcp-snapshots",
+        "-v",
+        "C:\\Users\\TU_USUARIO\\.config\\odoo-mcp\\gitconfig:/.gitconfig:ro",
+        "-e",
+        "GIT_CONFIG_GLOBAL=/.gitconfig",
+        "-e",
+        "ODOO_MCP_BACKUP_ENABLED=true",
+        "-e",
+        "ODOO_MCP_BACKUP_DIR=/data/odoo-mcp-snapshots",
+        "-w",
+        "/data/odoo-mcp-snapshots",
+        "ghcr.io/escribanoruben/odoo_mcp:latest"
+      ]
+    }
+  }
+}
+```
+
+Comprueba desde CLI antes de Kiro:
+
+```bash
+docker run -i --rm \
+  --cap-drop=ALL --security-opt no-new-privileges \
+  --env-file ~/.config/odoo-mcp/credentials.env \
+  -e ODOO_PROJECT_IDS=42 \
+  -v ~/.config/odoo-mcp/snapshots:/data/odoo-mcp-snapshots \
+  -v ~/.config/odoo-mcp/gitconfig:/.gitconfig:ro \
+  -e GIT_CONFIG_GLOBAL=/.gitconfig \
+  -e ODOO_MCP_BACKUP_ENABLED=true \
+  -e ODOO_MCP_BACKUP_DIR=/data/odoo-mcp-snapshots \
+  -w /data/odoo-mcp-snapshots \
+  ghcr.io/escribanoruben/odoo_mcp:latest -list-projects
+```
+
+En el chat de Kiro, pide un `create_snapshot`; en el host deberían aparecer `.git/` y commits bajo `snapshots/`.
+
+## 8. Activar en Kiro
 
 1. Guarda `~/.kiro/settings/mcp.json`.
 2. Reinicia Kiro o recarga la lista de servidores MCP.
-3. Verifica herramientas: `list_projects`, `list_tasks`, `get_task`, `create_task`, etc.
+3. Verifica herramientas: `list_projects`, `list_tasks`, `get_task`, `create_task`, etc. (y `create_snapshot` si activaste backup en §7).
 4. Prueba en el chat: *lista las tareas del proyecto 42*.
 
-## 8. Actualizar la imagen
+## 9. Actualizar la imagen
 
 ```bash
 docker pull ghcr.io/escribanoruben/odoo_mcp:latest
@@ -179,9 +312,14 @@ Reinicia Kiro para que los nuevos chats usen la imagen actualizada.
 | `denied` al hacer `docker pull` | `docker login ghcr.io` o visibilidad **pública** del paquete |
 | Scope / proyecto incorrecto | `-e ODOO_PROJECT_IDS=…` en `args` |
 | Escrituras sin confirmar en el cliente | `ODOO_MCP_CONFIRM_WRITES` y soporte de elicitation del cliente |
+| No aparecen herramientas de snapshot | `ODOO_MCP_BACKUP_ENABLED=true` y recarga MCP en Kiro |
+| `git commit` / identidad de usuario al hacer snapshot | Monta `gitconfig` + `GIT_CONFIG_GLOBAL` (§7); revisa permisos del volumen en Windows |
+| Snapshots se pierden al cerrar Kiro | Falta `-v` persistente hacia `ODOO_MCP_BACKUP_DIR` |
 
 ## Referencias
 
 - Imagen y variables: [INSTALL-DOCKER.md](INSTALL-DOCKER.md)
 - Otros clientes MCP: [CLIENTES.md](CLIENTES.md)
 - Plantilla Docker para Cursor (mismo `args`): [`.cursor/mcp.json.docker.example`](../.cursor/mcp.json.docker.example)
+- Plantilla con snapshots: [`.cursor/mcp.json.docker.snapshots.example`](../.cursor/mcp.json.docker.snapshots.example)
+- Snapshots: [BACKUP-SNAPSHOTS.md](BACKUP-SNAPSHOTS.md)

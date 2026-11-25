@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--cap-drop=ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--env-file",
+        "/home/TU_USUARIO/.config/odoo-mcp/credentials.env",
+        "-e",
+        "ODOO_PROJECT_IDS=42",
+        "-v",
+        "/home/TU_USUARIO/.config/odoo-mcp/snapshots:/data/odoo-mcp-snapshots",
+        "-v",
+        "/home/TU_USUARIO/.config/odoo-mcp/gitconfig:/.gitconfig:ro",
+        "-e",
+        "GIT_CONFIG_GLOBAL=/.gitconfig",
+        "-e",
+        "ODOO_MCP_BACKUP_ENABLED=true",
+        "-e",
+        "ODOO_MCP_BACKUP_DIR=/data/odoo-mcp-snapshots",
+        "-w",
+        "/data/odoo-mcp-snapshots",
+        "ghcr.io/escribanoruben/odoo_mcp:latest"
+      ]
+    }
+  }
+}

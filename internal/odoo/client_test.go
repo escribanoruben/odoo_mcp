@@ -48,7 +48,7 @@ func TestClient_ListTasksAndCreate(t *testing.T) {
 	c := NewClient(srv.URL, "db", "user", "pass")
 	ctx := context.Background()
 
-	tasks, err := c.ListTasks(ctx, 1, 10)
+	tasks, err := c.ListTasks(ctx, ListTasksParams{ProjectID: 1, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

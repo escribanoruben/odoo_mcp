@@ -196,8 +196,17 @@ func (c *Client) ListProjects(ctx context.Context, limit int) ([]map[string]inte
 	return decodeRecordList(raw)
 }
 
-// ListTasks lista tareas, opcionalmente filtradas por project_id.
-func (c *Client) ListTasks(ctx context.Context, projectID int, limit int) ([]map[string]interface{}, error) {
+// ListTasksParams filtra el listado de project.task.
+type ListTasksParams struct {
+	ProjectID      int
+	Limit          int
+	AssignedUserID int // user_ids contiene este res.users
+	OpenOnly       bool // activas y etapa no plegada (pendientes)
+}
+
+// ListTasks lista tareas según ListTasksParams.
+func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string]interface{}, error) {
+	limit := p.Limit
 	if limit <= 0 {
 		limit = defaultTaskLimit
 	}
@@ -205,8 +214,17 @@ func (c *Client) ListTasks(ctx context.Context, projectID int, limit int) ([]map
 		limit = maxTaskLimit
 	}
 	domain := []interface{}{}
-	if projectID > 0 {
-		domain = append(domain, []interface{}{"project_id", "=", projectID})
+	if p.ProjectID > 0 {
+		domain = append(domain, []interface{}{"project_id", "=", p.ProjectID})
+	}
+	if p.AssignedUserID > 0 {
+		domain = append(domain, []interface{}{"user_ids", "in", []int{p.AssignedUserID}})
+	}
+	if p.OpenOnly {
+		domain = append(domain, []interface{}{"active", "=", true})
+		domain = append(domain, "|")
+		domain = append(domain, []interface{}{"stage_id.fold", "=", false})
+		domain = append(domain, []interface{}{"personal_stage_type_id.fold", "=", false})
 	}
 	raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
 		"fields": taskListFields,
@@ -417,6 +435,52 @@ func (c *Client) ReadProject(ctx context.Context, projectID int) (map[string]int
 		return nil, fmt.Errorf("proyecto %d no encontrado", projectID)
 	}
 	return records[0], nil
+}
+
+// GetSessionUser devuelve el res.users de la sesión JSON-RPC (API key / usuario configurado).
+func (c *Client) GetSessionUser(ctx context.Context) (map[string]interface{}, error) {
+	uid, err := c.authenticate(ctx)
+	if err != nil {
+		return nil, err
+	}
+	name := ""
+	if users, err := c.ReadUsers(ctx, []int{uid}); err == nil && len(users) > 0 {
+		if n, ok := users[0]["name"].(string); ok {
+			name = n
+		}
+	}
+	return map[string]interface{}{
+		"id":       uid,
+		"name":     name,
+		"username": c.username,
+	}, nil
+}
+
+// ListUsers lista usuarios internos activos (res.users), opcionalmente por nombre.
+func (c *Client) ListUsers(ctx context.Context, search string, limit int) ([]map[string]interface{}, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > maxTaskLimit {
+		limit = maxTaskLimit
+	}
+	domain := []interface{}{
+		[]interface{}{"active", "=", true},
+		[]interface{}{"share", "=", false},
+	}
+	search = strings.TrimSpace(search)
+	if search != "" {
+		domain = append(domain, []interface{}{"name", "ilike", search})
+	}
+	raw, err := c.executeKW(ctx, modelUser, "search_read", []interface{}{domain}, map[string]interface{}{
+		"fields": []string{"id", "name"},
+		"limit":  limit,
+		"order":  "name asc",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
 }
 
 // ReadUsers exporta id y nombre (sin email/login).

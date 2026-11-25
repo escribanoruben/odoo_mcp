@@ -14,11 +14,14 @@ import (
 // OdooClient abstrae el cliente para pruebas.
 type OdooClient interface {
 	ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error)
-	ListTasks(ctx context.Context, projectID int, limit int) ([]map[string]interface{}, error)
+	ListTasks(ctx context.Context, p odoo.ListTasksParams) ([]map[string]interface{}, error)
 	GetTask(ctx context.Context, taskID int) (map[string]interface{}, error)
 	CreateTask(ctx context.Context, v odoo.CreateTaskValues) (int, error)
 	UpdateTask(ctx context.Context, taskID int, v odoo.UpdateTaskValues) error
 	ListTaskStages(ctx context.Context, projectID int) ([]map[string]interface{}, error)
+	GetSessionUser(ctx context.Context) (map[string]interface{}, error)
+	ListUsers(ctx context.Context, search string, limit int) ([]map[string]interface{}, error)
+	ReadUsers(ctx context.Context, ids []int) ([]map[string]interface{}, error)
 }
 
 type listProjectsInput struct {
@@ -26,8 +29,10 @@ type listProjectsInput struct {
 }
 
 type listTasksInput struct {
-	ProjectID float64 `json:"project_id,omitempty" jsonschema:"Filtrar por ID de proyecto (opcional)"`
-	Limit     float64 `json:"limit,omitempty" jsonschema:"Máximo de tareas (por defecto 50, tope 200)"`
+	ProjectID      float64 `json:"project_id,omitempty" jsonschema:"Filtrar por ID de proyecto (opcional)"`
+	Limit          float64 `json:"limit,omitempty" jsonschema:"Máximo de tareas (por defecto 50, tope 200)"`
+	AssignedUserID float64 `json:"assigned_user_id,omitempty" jsonschema:"Solo tareas asignadas a este res.users id (campo user_ids)"`
+	OpenOnly       bool    `json:"open_only,omitempty" jsonschema:"Si true, solo tareas activas en etapas no cerradas (útiles como pendientes)"`
 }
 
 type getTaskInput struct {
@@ -37,7 +42,8 @@ type getTaskInput struct {
 type createTaskInput struct {
 	Name         string  `json:"name" jsonschema:"Título de la tarea"`
 	ProjectID    float64 `json:"project_id" jsonschema:"ID del proyecto al que pertenece"`
-	Description  string  `json:"description,omitempty" jsonschema:"Descripción HTML o texto"`
+	Description        string `json:"description,omitempty" jsonschema:"Cuerpo de la tarea (ver description_format)"`
+	DescriptionFormat  string `json:"description_format,omitempty" jsonschema:"html (defecto, sin conversión), markdown (GFM→HTML) o plain (texto escapado)"`
 	StageID      float64 `json:"stage_id,omitempty" jsonschema:"ID de etapa/columna kanban (project.task.type; en listados ver kanban_column_name)"`
 	Priority     string  `json:"priority,omitempty" jsonschema:"Prioridad Odoo: 0 normal, 1 alta, 2 urgente (string)"`
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Fecha límite (YYYY-MM-DD)"`
@@ -47,7 +53,8 @@ type createTaskInput struct {
 type updateTaskInput struct {
 	TaskID       float64 `json:"task_id" jsonschema:"ID de la tarea a modificar"`
 	Name         string  `json:"name,omitempty" jsonschema:"Nuevo título"`
-	Description  string  `json:"description,omitempty" jsonschema:"Nueva descripción"`
+	Description       string `json:"description,omitempty" jsonschema:"Nueva descripción (ver description_format)"`
+	DescriptionFormat string `json:"description_format,omitempty" jsonschema:"html, markdown o plain; por defecto html"`
 	StageID      float64 `json:"stage_id,omitempty" jsonschema:"Nueva etapa"`
 	Priority     string  `json:"priority,omitempty" jsonschema:"Nueva prioridad (0, 1, 2)"`
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Nueva fecha límite (YYYY-MM-DD)"`
@@ -66,6 +73,7 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 		opts.kanban = newKanbanContext(client)
 	}
 	registerBackupTools(server, opts.Backup, opts)
+	registerUserTools(server, client, opts)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_projects",
 		Description: "Lista proyectos de Odoo (módulo Proyecto) accesibles con el usuario configurado.",
@@ -74,7 +82,7 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_tasks",
-		Description: "Lista tareas (project.task), opcionalmente filtradas por project_id. Incluye kanban_column_id y kanban_column_name (columna kanban efectiva).",
+		Description: "Lista tareas (project.task), opcionalmente por project_id, assigned_user_id (res.users) y open_only (pendientes). Incluye assignees, kanban_column_id y kanban_column_name.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleListTasks(client, opts))
 
@@ -111,20 +119,26 @@ type Options struct {
 	AllowUnconfirmed bool
 	// Backup habilita tools de snapshot y guards previos a escrituras (nil = desactivado).
 	Backup BackupService
-	kanban   *kanbanContext
+	// SessionUser se incluye en odoo_scope (id del login API); se rellena al arrancar el servidor.
+	SessionUser map[string]interface{}
+	kanban      *kanbanContext
 }
 
-func withScope(payload any, s scope.Scope) any {
-	if !s.Bound() {
+func withScope(payload any, s scope.Scope, session map[string]interface{}) any {
+	scopeMeta := s.Describe()
+	if session != nil {
+		scopeMeta["session_user"] = session
+	}
+	if !s.Bound() && session == nil {
 		return payload
 	}
 	switch v := payload.(type) {
 	case []map[string]interface{}:
-		return map[string]interface{}{"items": v, "odoo_scope": s.Describe()}
+		return map[string]interface{}{"items": v, "odoo_scope": scopeMeta}
 	case map[string]interface{}:
 		if _, exists := v["odoo_scope"]; !exists {
 			v = cloneMap(v)
-			v["odoo_scope"] = s.Describe()
+			v["odoo_scope"] = scopeMeta
 		}
 		return v
 	default:
@@ -155,7 +169,7 @@ func handleListProjects(client OdooClient, opts Options) mcp.ToolHandlerFor[list
 			}
 			projects = filtered
 		}
-		return textResult(withScope(projects, opts.Scope))
+		return textResult(withScope(projects, opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -165,7 +179,12 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 		if err != nil {
 			return toolError(err)
 		}
-		tasks, err := client.ListTasks(ctx, filter, int(in.Limit))
+		tasks, err := client.ListTasks(ctx, odoo.ListTasksParams{
+			ProjectID:      filter,
+			Limit:          int(in.Limit),
+			AssignedUserID: int(in.AssignedUserID),
+			OpenOnly:       in.OpenOnly,
+		})
 		if err != nil {
 			return toolError(err)
 		}
@@ -197,7 +216,10 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 			}
 			usesByProject[pid] = uses
 		}
-		return textResult(withScope(enrichTasks(tasks, usesByProject), opts.Scope))
+		if err := enrichTasksAssignees(ctx, client, tasks); err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTasks(tasks, usesByProject), opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -218,7 +240,10 @@ func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskIn
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(enrichTask(task, uses), opts.Scope))
+		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -248,7 +273,7 @@ func handleListStages(client OdooClient, opts Options) mcp.ToolHandlerFor[listSt
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(stages, opts.Scope))
+		return textResult(withScope(stages, opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -262,6 +287,10 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		if res, stop := guardWrite(ctx, req, createTaskSummary(in), opts); stop {
 			return res, nil, nil
 		}
+		desc, err := odoo.NormalizeDescription(in.Description, in.DescriptionFormat)
+		if err != nil {
+			return toolError(err)
+		}
 		if opts.Backup != nil {
 			if err := opts.Backup.GuardBeforeCreate(ctx); err != nil {
 				return toolError(err)
@@ -270,7 +299,7 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		id, err := client.CreateTask(ctx, odoo.CreateTaskValues{
 			Name:         in.Name,
 			ProjectID:    int(in.ProjectID),
-			Description:  in.Description,
+			Description:  desc,
 			StageID:      int(in.StageID),
 			Priority:     in.Priority,
 			DateDeadline: in.DateDeadline,
@@ -281,14 +310,17 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 		}
 		task, err := client.GetTask(ctx, id)
 		if err != nil {
-			return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope))
+			return textResult(withScope(map[string]interface{}{"id": id}, opts.Scope, opts.SessionUser))
 		}
 		pid := projectIDFromRecord(task)
 		uses, err := opts.kanban.projectUsesProjectKanban(ctx, pid)
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(enrichTask(task, uses), opts.Scope))
+		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -330,7 +362,11 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 			uv.Name = &in.Name
 		}
 		if in.Description != "" {
-			uv.Description = &in.Description
+			desc, err := odoo.NormalizeDescription(in.Description, in.DescriptionFormat)
+			if err != nil {
+				return toolError(err)
+			}
+			uv.Description = &desc
 		}
 		if in.StageID > 0 {
 			s := int(in.StageID)
@@ -360,7 +396,10 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(enrichTask(task, uses), opts.Scope))
+		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))
 	}
 }
 

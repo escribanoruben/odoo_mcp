@@ -12,14 +12,17 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 
 ## Flujo recomendado
 
-1. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
-2. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
-3. Para trabajo puntual → **`get_task`** con `task_id`.
-4. Listados amplios → **`list_tasks`** (filtra con `project_id` cuando lo sepas).
+1. **`get_session_user`** o `odoo_scope.session_user` — `id` del usuario de la API (para «mis tareas»).
+2. **`list_users`** con `search` — resuelve nombres (p. ej. Jacek) antes de `user_ids` en create/update.
+3. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
+4. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
+5. Para trabajo puntual → **`get_task`** con `task_id`.
+6. Listados amplios → **`list_tasks`** (`project_id`, `assigned_user_id`, `open_only` para pendientes; las filas incluyen `assignees`).
 
 ## Escrituras
 
-- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids`.
+- **`create_task`** / **`update_task`**: el campo `description` de Odoo es **HTML**. Texto del LLM en markdown → usa `description_format: "markdown"` (GFM). Texto sin formato → `plain`. HTML listo → omite el campo o `description_format: "html"` (defecto).
+- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids`.
 - **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Archivar: `set_active: true` y `active: false`.
 
 El servidor pide **confirmación MCP (elicitation)** con un resumen antes de escribir. Si el usuario rechaza, no se ejecuta. En clientes sin elicitation el servidor aborta salvo `confirm_writes=optional`.

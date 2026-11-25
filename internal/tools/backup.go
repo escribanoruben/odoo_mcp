@@ -56,7 +56,7 @@ func handleCreateSnapshot(svc BackupService, opts Options) mcp.ToolHandlerFor[cr
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(result, opts.Scope))
+		return textResult(withScope(result, opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -69,7 +69,7 @@ func handleListSnapshots(svc BackupService, opts Options) mcp.ToolHandlerFor[str
 		if snaps == nil {
 			snaps = []backup.SnapshotInfo{}
 		}
-		return textResult(withScope(snaps, opts.Scope))
+		return textResult(withScope(snaps, opts.Scope, opts.SessionUser))
 	}
 }
 
@@ -89,6 +89,6 @@ func handleGetSnapshotTask(svc BackupService, opts Options) mcp.ToolHandlerFor[g
 		if err != nil {
 			return toolError(err)
 		}
-		return textResult(withScope(task, opts.Scope))
+		return textResult(withScope(task, opts.Scope, opts.SessionUser))
 	}
 }

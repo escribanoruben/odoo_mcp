@@ -20,7 +20,19 @@ func (c *recordingClient) ListProjects(ctx context.Context, limit int) ([]map[st
 	return nil, nil
 }
 
-func (c *recordingClient) ListTasks(ctx context.Context, projectID int, limit int) ([]map[string]interface{}, error) {
+func (c *recordingClient) ListTasks(ctx context.Context, p odoo.ListTasksParams) ([]map[string]interface{}, error) {
+	return nil, nil
+}
+
+func (c *recordingClient) GetSessionUser(ctx context.Context) (map[string]interface{}, error) {
+	return map[string]interface{}{"id": 7, "name": "Test", "username": "test@example.com"}, nil
+}
+
+func (c *recordingClient) ListUsers(ctx context.Context, search string, limit int) ([]map[string]interface{}, error) {
+	return nil, nil
+}
+
+func (c *recordingClient) ReadUsers(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
 	return nil, nil
 }
 

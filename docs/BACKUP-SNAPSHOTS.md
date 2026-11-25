@@ -16,7 +16,9 @@ keep = 20
 guard_writes = "light"   # off | light | full
 ```
 
-Variables de entorno opcionales: `ODOO_MCP_BACKUP_ENABLED`, `ODOO_MCP_BACKUP_DIR`.
+Variables de entorno opcionales: `ODOO_MCP_BACKUP_ENABLED`, `ODOO_MCP_BACKUP_DIR`, `ODOO_MCP_BACKUP_KEEP`, `ODOO_MCP_BACKUP_GUARD_WRITES`.
+
+En **Docker** (Kiro, Cursor, etc.) monta un volumen en `ODOO_MCP_BACKUP_DIR` y define identidad git (`GIT_CONFIG_GLOBAL` + fichero montado). Ver [INSTALL-KIRO-DOCKER.md](INSTALL-KIRO-DOCKER.md) §7.
 
 ## Ubicación
 
