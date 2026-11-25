@@ -22,6 +22,8 @@ type OdooClient interface {
 	GetSessionUser(ctx context.Context) (map[string]interface{}, error)
 	ListUsers(ctx context.Context, search string, limit int) ([]map[string]interface{}, error)
 	ReadUsers(ctx context.Context, ids []int) ([]map[string]interface{}, error)
+	ListTaskTags(ctx context.Context, search string, limit int) ([]map[string]interface{}, error)
+	ReadTaskTagsByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error)
 }
 
 type listProjectsInput struct {
@@ -33,8 +35,10 @@ type listTasksInput struct {
 	Limit          float64 `json:"limit,omitempty" jsonschema:"Máximo de tareas (por defecto 50, tope 200)"`
 	AssignedUserID float64 `json:"assigned_user_id,omitempty" jsonschema:"Solo tareas asignadas a este res.users id (campo user_ids)"`
 	OpenOnly       bool    `json:"open_only,omitempty" jsonschema:"Si true, solo tareas activas en etapas no cerradas (útiles como pendientes)"`
-	Search               string `json:"search,omitempty" jsonschema:"Texto a buscar (ilike en título y descripción en Odoo; no descarga el HTML si include_description es false)"`
-	IncludeDescription   bool   `json:"include_description,omitempty" jsonschema:"Si true, incluye description (Html pesado). Por defecto false en listados"`
+	Search             string `json:"search,omitempty" jsonschema:"Texto a buscar (ilike en título y descripción en Odoo; no descarga el HTML si include_description es false)"`
+	TagIDs             []int  `json:"tag_ids,omitempty" jsonschema:"Solo tareas con alguna de estas etiquetas (project.tags id); con tag_ids_match_all exige todas"`
+	TagIDsMatchAll     bool   `json:"tag_ids_match_all,omitempty" jsonschema:"Si true, la tarea debe tener todas las etiquetas en tag_ids"`
+	IncludeDescription bool   `json:"include_description,omitempty" jsonschema:"Si true, incluye description (Html pesado). Por defecto false en listados"`
 }
 
 type getTaskInput struct {
@@ -51,6 +55,9 @@ type createTaskInput struct {
 	Priority     string  `json:"priority,omitempty" jsonschema:"Prioridad Odoo: 0 normal, 1 alta, 2 urgente (string)"`
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Fecha límite (YYYY-MM-DD)"`
 	UserIDs      []int   `json:"user_ids,omitempty" jsonschema:"IDs de usuarios asignados (res.users)"`
+	TagIDs       []int   `json:"tag_ids,omitempty" jsonschema:"Etiquetas existentes (project.tags ids)"`
+	SetColor     bool    `json:"set_color,omitempty" jsonschema:"Si true, aplica color (0-11, color de tarjeta kanban)"`
+	Color        int     `json:"color,omitempty" jsonschema:"Color de tarjeta cuando set_color es true"`
 }
 
 type updateTaskInput struct {
@@ -63,6 +70,10 @@ type updateTaskInput struct {
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Nueva fecha límite (YYYY-MM-DD)"`
 	UserIDs      []int `json:"user_ids,omitempty" jsonschema:"Nuevos asignados (res.users); requiere set_user_ids. Lista vacía quita todos"`
 	SetUserIDs   bool  `json:"set_user_ids,omitempty" jsonschema:"Si true, aplica user_ids (incluido [] para dejar sin asignar)"`
+	TagIDs       []int `json:"tag_ids,omitempty" jsonschema:"Etiquetas; requiere set_tag_ids. Lista vacía quita todas"`
+	SetTagIDs    bool  `json:"set_tag_ids,omitempty" jsonschema:"Si true, aplica tag_ids (incluido [] para quitar etiquetas)"`
+	SetColor     bool  `json:"set_color,omitempty" jsonschema:"Si true, aplica color de tarjeta (0-11)"`
+	Color        int   `json:"color,omitempty" jsonschema:"Nuevo color cuando set_color es true"`
 	Active       bool  `json:"active,omitempty" jsonschema:"true/false; usar false para archivar"`
 	SetActive    bool  `json:"set_active,omitempty" jsonschema:"Si true, aplica el campo active"`
 }
@@ -78,6 +89,7 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 	}
 	registerBackupTools(server, opts.Backup, opts)
 	registerUserTools(server, client, opts)
+	registerTagTools(server, client, opts)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_projects",
 		Description: "Lista proyectos de Odoo (módulo Proyecto) accesibles con el usuario configurado.",
@@ -86,13 +98,13 @@ func Register(server *mcp.Server, client OdooClient, opts Options) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_tasks",
-		Description: "Lista tareas (project.task): project_id, assigned_user_id, open_only, search (texto en servidor sin cargar description por defecto). Incluye assignees y columna kanban. Usa include_description solo si necesitas el Html.",
+		Description: "Lista tareas (project.task): project_id, assigned_user_id, tag_ids, open_only, search (texto en servidor sin cargar description por defecto). Incluye assignees, tags y columna kanban. Usa include_description solo si necesitas el Html.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleListTasks(client, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_task",
-		Description: "Detalle de una tarea por task_id (kanban, assignees). Por defecto sin description; include_description=true para el Html completo.",
+		Description: "Detalle de una tarea por task_id (kanban, assignees, tags, color). Por defecto sin description; include_description=true para el Html completo.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, handleGetTask(client, opts))
 
@@ -189,6 +201,8 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 			AssignedUserID:     int(in.AssignedUserID),
 			OpenOnly:           in.OpenOnly,
 			Search:             in.Search,
+			TagIDs:             in.TagIDs,
+			TagIDsMatchAll:     in.TagIDsMatchAll,
 			IncludeDescription: in.IncludeDescription,
 		})
 		if err != nil {
@@ -225,6 +239,9 @@ func handleListTasks(client OdooClient, opts Options) mcp.ToolHandlerFor[listTas
 		if err := enrichTasksAssignees(ctx, client, tasks); err != nil {
 			return toolError(err)
 		}
+		if err := enrichTasksTags(ctx, client, tasks); err != nil {
+			return toolError(err)
+		}
 		return textResult(withScope(enrichTasks(tasks, usesByProject), opts.Scope, opts.SessionUser))
 	}
 }
@@ -247,6 +264,9 @@ func handleGetTask(client OdooClient, opts Options) mcp.ToolHandlerFor[getTaskIn
 			return toolError(err)
 		}
 		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		if err := enrichTaskTags(ctx, client, task); err != nil {
 			return toolError(err)
 		}
 		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))
@@ -310,6 +330,9 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 			Priority:     in.Priority,
 			DateDeadline: in.DateDeadline,
 			UserIDs:      in.UserIDs,
+			TagIDs:       in.TagIDs,
+			SetColor:     in.SetColor,
+			Color:        in.Color,
 		})
 		if err != nil {
 			return toolError(err)
@@ -324,6 +347,9 @@ func handleCreateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[create
 			return toolError(err)
 		}
 		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		if err := enrichTaskTags(ctx, client, task); err != nil {
 			return toolError(err)
 		}
 		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))
@@ -388,6 +414,14 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 			uv.SetUserIDs = true
 			uv.UserIDs = in.UserIDs
 		}
+		if in.SetTagIDs {
+			uv.SetTagIDs = true
+			uv.TagIDs = in.TagIDs
+		}
+		if in.SetColor {
+			uv.SetColor = true
+			uv.Color = in.Color
+		}
 		if in.SetActive {
 			uv.Active = &in.Active
 		}
@@ -404,6 +438,9 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 			return toolError(err)
 		}
 		if err := enrichTaskAssignees(ctx, client, task); err != nil {
+			return toolError(err)
+		}
+		if err := enrichTaskTags(ctx, client, task); err != nil {
 			return toolError(err)
 		}
 		return textResult(withScope(enrichTask(task, uses), opts.Scope, opts.SessionUser))

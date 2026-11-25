@@ -14,17 +14,18 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 
 1. **`get_session_user`** o `odoo_scope.session_user` — `id` del usuario de la API (para «mis tareas»).
 2. **`list_users`** con `search` — resuelve nombres (p. ej. Jacek) antes de `user_ids` en create/update.
-3. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
-4. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
-5. Metadatos de una tarea → **`get_task`** con `task_id` (sin `include_description` por defecto).
-6. Listados / búsqueda → **`list_tasks`**. No uses `include_description` salvo necesidad: las descripciones Odoo llevan Html y a veces imágenes en base64 enormes. Para buscar texto: `search` (filtra en servidor por título y descripción sin traer el Html). Filtros: `project_id`, `assigned_user_id`, `open_only`, `limit`.
-7. Cuerpo Html de una tarea → **`get_task`** con `include_description: true`.
+3. **`list_task_tags`** con `search` — resuelve nombres de etiquetas antes de `tag_ids` en list/create/update (no crea etiquetas nuevas).
+4. **`list_projects`** — obtén `id` y `name` antes de operar en un proyecto concreto.
+5. Columna kanban: usa solo **`kanban_column_name`** (y `kanban_column_source`). No interpretes `stage_id` en paralelo salvo `kanban_stages_diverge: true`. En proyectos sin columnas propias (p. ej. id 2), la columna es personal (`Mis tareas`). Para mover columnas → **`list_task_stages`** + `update_task` con `stage_id` (id de `project.task.type`).
+6. Metadatos de una tarea → **`get_task`** con `task_id` (sin `include_description` por defecto; incluye `tags` y `color`).
+7. Listados / búsqueda → **`list_tasks`**. No uses `include_description` salvo necesidad: las descripciones Odoo llevan Html y a veces imágenes en base64 enormes. Para buscar texto: `search` (filtra en servidor por título y descripción sin traer el Html). Filtros: `project_id`, `assigned_user_id`, `tag_ids` (+ `tag_ids_match_all`), `open_only`, `limit`.
+8. Cuerpo Html de una tarea → **`get_task`** con `include_description: true`.
 
 ## Escrituras
 
 - **`create_task`** / **`update_task`**: el campo `description` de Odoo es **HTML**. Texto del LLM en markdown → usa `description_format: "markdown"` (GFM). Texto sin formato → `plain`. HTML listo → omite el campo o `description_format: "html"` (defecto).
-- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids` (si omites, la tarea queda **sin asignados**; Odoo por defecto autoasignaría al usuario API).
-- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Asignados: `set_user_ids: true` y `user_ids` (lista vacía quita asignación). Archivar: `set_active: true` y `active: false`.
+- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids` (si omites, la tarea queda **sin asignados**), `tag_ids` (solo IDs existentes), `set_color` + `color` (0–11, tarjeta kanban).
+- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Asignados: `set_user_ids: true` y `user_ids` (lista vacía quita asignación). Etiquetas: `set_tag_ids: true` y `tag_ids` (vacío quita todas). Color: `set_color: true` y `color`. Archivar: `set_active: true` y `active: false`.
 
 El servidor pide **confirmación MCP (elicitation)** con un resumen antes de escribir. Si el usuario rechaza, no se ejecuta. En clientes sin elicitation el servidor aborta salvo `confirm_writes=optional`.
 

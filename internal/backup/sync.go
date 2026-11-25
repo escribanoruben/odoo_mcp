@@ -16,7 +16,7 @@ const taskBatchSize = 80
 
 var taskReadFields = []string{
 	"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
-	"priority", "date_deadline", "user_ids", "active", "write_date",
+	"priority", "date_deadline", "user_ids", "tag_ids", "color", "active", "write_date",
 }
 
 // OdooClient abstrae lecturas necesarias para exportar.
@@ -27,6 +27,7 @@ type OdooClient interface {
 	ReadProject(ctx context.Context, projectID int) (map[string]interface{}, error)
 	ReadUsers(ctx context.Context, ids []int) ([]map[string]interface{}, error)
 	ReadTaskStagesByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error)
+	ReadTaskTagsByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error)
 }
 
 func syncProject(ctx context.Context, client OdooClient, root string, projectID int, stats *SyncStats) error {
@@ -130,6 +131,7 @@ func syncProject(ctx context.Context, client OdooClient, root string, projectID 
 func syncCatalogs(ctx context.Context, client OdooClient, root string, projectIDs []int) error {
 	stageIDs := map[int]struct{}{}
 	userIDs := map[int]struct{}{}
+	tagIDs := map[int]struct{}{}
 
 	for _, pid := range projectIDs {
 		projectDir := filepath.Join(root, "projects", strconv.Itoa(pid), "tasks")
@@ -150,6 +152,9 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 			}
 			for _, uid := range intSliceFromAny(task["user_ids"]) {
 				userIDs[uid] = struct{}{}
+			}
+			for _, tid := range intSliceFromAny(task["tag_ids"]) {
+				tagIDs[tid] = struct{}{}
 			}
 		}
 	}
@@ -181,6 +186,22 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 				continue
 			}
 			if err := writeJSON(filepath.Join(root, "users", strconv.Itoa(id)+".json"), u); err != nil {
+				return err
+			}
+		}
+	}
+
+	if len(tagIDs) > 0 {
+		tags, err := client.ReadTaskTagsByIDs(ctx, mapKeys(tagIDs))
+		if err != nil {
+			return err
+		}
+		for _, tag := range tags {
+			id := intFromAny(tag["id"])
+			if id <= 0 {
+				continue
+			}
+			if err := writeJSON(filepath.Join(root, "tags", strconv.Itoa(id)+".json"), tag); err != nil {
 				return err
 			}
 		}

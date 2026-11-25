@@ -16,6 +16,7 @@ const (
 	modelProject     = "project.project"
 	modelTask        = "project.task"
 	modelTaskStage   = "project.task.type"
+	modelTaskTag     = "project.tags"
 	modelUser        = "res.users"
 	defaultTaskLimit = 50
 	maxTaskLimit     = 200
@@ -23,14 +24,14 @@ const (
 
 var taskListFieldsLite = []string{
 	"id", "name", "project_id", "stage_id", "personal_stage_type_id",
-	"priority", "date_deadline", "user_ids", "tag_ids", "active",
+	"priority", "date_deadline", "user_ids", "tag_ids", "color", "active",
 }
 
 var taskListFields = append(append([]string{}, taskListFieldsLite...), "description")
 
 var taskDetailFieldsLite = []string{
 	"id", "name", "project_id", "stage_id", "personal_stage_type_id",
-	"priority", "date_deadline", "user_ids", "tag_ids", "active",
+	"priority", "date_deadline", "user_ids", "tag_ids", "color", "active",
 	"parent_id", "child_ids",
 }
 
@@ -62,6 +63,20 @@ func appendTaskTextSearch(domain []interface{}, query string) []interface{} {
 		[]interface{}{"name", "ilike", like},
 		[]interface{}{"description", "ilike", like},
 	)
+}
+
+// appendTaskTagFilter filtra por etiquetas (tag_ids). matchAll exige todas las etiquetas.
+func appendTaskTagFilter(domain []interface{}, tagIDs []int, matchAll bool) []interface{} {
+	if len(tagIDs) == 0 {
+		return domain
+	}
+	if matchAll {
+		for _, id := range tagIDs {
+			domain = append(domain, []interface{}{"tag_ids", "in", []int{id}})
+		}
+		return domain
+	}
+	return append(domain, []interface{}{"tag_ids", "in", tagIDs})
 }
 
 // Client habla con la API JSON-RPC externa de Odoo (/jsonrpc).
@@ -230,12 +245,14 @@ func (c *Client) ListProjects(ctx context.Context, limit int) ([]map[string]inte
 
 // ListTasksParams filtra el listado de project.task.
 type ListTasksParams struct {
-	ProjectID      int
-	Limit          int
-	AssignedUserID int // user_ids contiene este res.users
-	OpenOnly       bool // activas y etapa no plegada (pendientes)
-	Search         string // ilike en name y description (solo filtra; no obliga a devolver description)
-	IncludeDescription bool // si false, omite description (evita HTML/base64 enorme en listados)
+	ProjectID          int
+	Limit              int
+	AssignedUserID     int // user_ids contiene este res.users
+	OpenOnly           bool
+	Search             string
+	TagIDs             []int
+	TagIDsMatchAll     bool
+	IncludeDescription bool
 }
 
 // ListTasks lista tareas según ListTasksParams.
@@ -261,6 +278,7 @@ func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string
 		domain = append(domain, []interface{}{"personal_stage_type_id.fold", "=", false})
 	}
 	domain = appendTaskTextSearch(domain, p.Search)
+	domain = appendTaskTagFilter(domain, p.TagIDs, p.TagIDsMatchAll)
 	raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
 		"fields": taskListFieldsFor(p.IncludeDescription),
 		"limit": limit,
@@ -301,6 +319,9 @@ type CreateTaskValues struct {
 	Priority     string `json:"priority,omitempty"`
 	DateDeadline string `json:"date_deadline,omitempty"`
 	UserIDs      []int  `json:"user_ids,omitempty"`
+	TagIDs       []int  `json:"tag_ids,omitempty"`
+	SetColor     bool   `json:"set_color,omitempty"`
+	Color        int    `json:"color,omitempty"`
 }
 
 // CreateTask crea una tarea en project.task.
@@ -330,6 +351,12 @@ func (c *Client) CreateTask(ctx context.Context, v CreateTaskValues) (int, error
 	}
 	// Sin user_ids explícitos Odoo suele autoasignar al usuario de la API; (5) deja la tarea sin asignados.
 	vals["user_ids"] = [][]interface{}{odooMany2manySet(v.UserIDs)}
+	if len(v.TagIDs) > 0 {
+		vals["tag_ids"] = [][]interface{}{odooMany2manySet(v.TagIDs)}
+	}
+	if v.SetColor {
+		vals["color"] = v.Color
+	}
 
 	var id int
 	raw, err := c.executeKW(ctx, modelTask, "create", []interface{}{vals}, nil)
@@ -351,6 +378,10 @@ type UpdateTaskValues struct {
 	DateDeadline *string `json:"date_deadline,omitempty"`
 	UserIDs      []int `json:"user_ids,omitempty"`
 	SetUserIDs   bool  `json:"set_user_ids,omitempty"`
+	TagIDs       []int `json:"tag_ids,omitempty"`
+	SetTagIDs    bool  `json:"set_tag_ids,omitempty"`
+	SetColor     bool  `json:"set_color,omitempty"`
+	Color        int   `json:"color,omitempty"`
 	Active       *bool `json:"active,omitempty"`
 }
 
@@ -389,6 +420,12 @@ func (c *Client) UpdateTask(ctx context.Context, taskID int, v UpdateTaskValues)
 	}
 	if v.SetUserIDs {
 		vals["user_ids"] = [][]interface{}{odooMany2manySet(v.UserIDs)}
+	}
+	if v.SetTagIDs {
+		vals["tag_ids"] = [][]interface{}{odooMany2manySet(v.TagIDs)}
+	}
+	if v.SetColor {
+		vals["color"] = v.Color
 	}
 	if len(vals) == 0 {
 		return fmt.Errorf("indica al menos un campo a actualizar")
@@ -533,6 +570,44 @@ func (c *Client) ReadUsers(ctx context.Context, ids []int) ([]map[string]interfa
 	}
 	raw, err := c.executeKW(ctx, modelUser, "read", []interface{}{ids}, map[string]interface{}{
 		"fields": []string{"id", "name"},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
+}
+
+// ListTaskTags lista etiquetas de tarea (project.tags), solo lectura.
+func (c *Client) ListTaskTags(ctx context.Context, search string, limit int) ([]map[string]interface{}, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > maxTaskLimit {
+		limit = maxTaskLimit
+	}
+	domain := []interface{}{}
+	search = strings.TrimSpace(search)
+	if search != "" {
+		domain = append(domain, []interface{}{"name", "ilike", search})
+	}
+	raw, err := c.executeKW(ctx, modelTaskTag, "search_read", []interface{}{domain}, map[string]interface{}{
+		"fields": []string{"id", "name", "color"},
+		"limit":  limit,
+		"order":  "name asc",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decodeRecordList(raw)
+}
+
+// ReadTaskTagsByIDs exporta etiquetas por ID (id, name, color).
+func (c *Client) ReadTaskTagsByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	raw, err := c.executeKW(ctx, modelTaskTag, "read", []interface{}{ids}, map[string]interface{}{
+		"fields": []string{"id", "name", "color"},
 	})
 	if err != nil {
 		return nil, err

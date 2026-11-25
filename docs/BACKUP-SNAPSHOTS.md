@@ -43,17 +43,18 @@ projects/<project_id>/
   tasks/<task_id>.json
 stages/<stage_id>.json
 users/<user_id>.json
+tags/<tag_id>.json
 .pre-mutation/<task_id>.json   # guard light/full antes de update_task
 ```
 
-Los usuarios exportan solo `id` y `name` (sin email).
+Los usuarios exportan solo `id` y `name` (sin email). Las etiquetas exportan `id`, `name` y `color`.
 
 ## Sincronización
 
 1. `create_snapshot` compara `write_date` remoto con `index.json`.
 2. Solo descarga tareas nuevas o modificadas (`read` por lotes).
 3. Tareas que desaparecen del listado se eliminan del árbol.
-4. Actualiza `stages/` y `users/` referenciados.
+4. Actualiza `stages/`, `users/` y `tags/` referenciados.
 5. `git commit` con mensaje `odoo-mcp: snapshot (RFC3339) +N ~M -K`.
 
 ## Tools MCP

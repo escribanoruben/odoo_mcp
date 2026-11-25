@@ -141,6 +141,12 @@ func createTaskSummary(in createTaskInput) string {
 	} else {
 		fmt.Fprintf(&b, "- user_ids: (sin asignados)\n")
 	}
+	if len(in.TagIDs) > 0 {
+		fmt.Fprintf(&b, "- tag_ids: %v\n", in.TagIDs)
+	}
+	if in.SetColor {
+		fmt.Fprintf(&b, "- color: %d\n", in.Color)
+	}
 	return b.String()
 }
 
@@ -169,6 +175,16 @@ func updateTaskSummary(in updateTaskInput) string {
 		} else {
 			fmt.Fprintf(&b, "- user_ids: %v\n", in.UserIDs)
 		}
+	}
+	if in.SetTagIDs {
+		if len(in.TagIDs) == 0 {
+			fmt.Fprintf(&b, "- tag_ids: (quitar todas las etiquetas)\n")
+		} else {
+			fmt.Fprintf(&b, "- tag_ids: %v\n", in.TagIDs)
+		}
+	}
+	if in.SetColor {
+		fmt.Fprintf(&b, "- color: %d\n", in.Color)
 	}
 	if in.SetActive {
 		if in.Active {

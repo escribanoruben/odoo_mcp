@@ -28,7 +28,8 @@ func (f *fakeOdoo) ReadTasks(ctx context.Context, ids []int, fields []string) ([
 				out = append(out, map[string]interface{}{
 					"id": id, "name": "task", "write_date": row["write_date"],
 					"project_id": []interface{}{float64(1), "P1"}, "active": true,
-					"user_ids": []interface{}{float64(10)}, "stage_id": []interface{}{float64(5), "Todo"},
+					"user_ids": []interface{}{float64(10)}, "tag_ids": []interface{}{float64(20)},
+					"stage_id": []interface{}{float64(5), "Todo"},
 				})
 			}
 		}
@@ -46,6 +47,10 @@ func (f *fakeOdoo) ReadUsers(ctx context.Context, ids []int) ([]map[string]inter
 
 func (f *fakeOdoo) ReadTaskStagesByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
 	return []map[string]interface{}{{"id": float64(5), "name": "Todo"}}, nil
+}
+
+func (f *fakeOdoo) ReadTaskTagsByIDs(ctx context.Context, ids []int) ([]map[string]interface{}, error) {
+	return []map[string]interface{}{{"id": float64(20), "name": "Bug", "color": float64(1)}}, nil
 }
 
 func TestDeltaSyncOnlyChangedTask(t *testing.T) {
