@@ -58,9 +58,10 @@ type updateTaskInput struct {
 	StageID      float64 `json:"stage_id,omitempty" jsonschema:"Nueva etapa"`
 	Priority     string  `json:"priority,omitempty" jsonschema:"Nueva prioridad (0, 1, 2)"`
 	DateDeadline string  `json:"date_deadline,omitempty" jsonschema:"Nueva fecha límite (YYYY-MM-DD)"`
-	UserIDs      []int   `json:"user_ids,omitempty" jsonschema:"Reemplaza asignados por estos user IDs"`
-	Active       bool    `json:"active,omitempty" jsonschema:"true/false; usar false para archivar"`
-	SetActive    bool    `json:"set_active,omitempty" jsonschema:"Si true, aplica el campo active"`
+	UserIDs      []int `json:"user_ids,omitempty" jsonschema:"Nuevos asignados (res.users); requiere set_user_ids. Lista vacía quita todos"`
+	SetUserIDs   bool  `json:"set_user_ids,omitempty" jsonschema:"Si true, aplica user_ids (incluido [] para dejar sin asignar)"`
+	Active       bool  `json:"active,omitempty" jsonschema:"true/false; usar false para archivar"`
+	SetActive    bool  `json:"set_active,omitempty" jsonschema:"Si true, aplica el campo active"`
 }
 
 type listStagesInput struct {
@@ -378,7 +379,8 @@ func handleUpdateTask(client OdooClient, opts Options) mcp.ToolHandlerFor[update
 		if in.DateDeadline != "" {
 			uv.DateDeadline = &in.DateDeadline
 		}
-		if len(in.UserIDs) > 0 {
+		if in.SetUserIDs {
+			uv.SetUserIDs = true
 			uv.UserIDs = in.UserIDs
 		}
 		if in.SetActive {

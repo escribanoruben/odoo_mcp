@@ -138,6 +138,8 @@ func createTaskSummary(in createTaskInput) string {
 	}
 	if len(in.UserIDs) > 0 {
 		fmt.Fprintf(&b, "- user_ids: %v\n", in.UserIDs)
+	} else {
+		fmt.Fprintf(&b, "- user_ids: (sin asignados)\n")
 	}
 	return b.String()
 }
@@ -161,8 +163,12 @@ func updateTaskSummary(in updateTaskInput) string {
 	if in.DateDeadline != "" {
 		fmt.Fprintf(&b, "- date_deadline: %s\n", in.DateDeadline)
 	}
-	if len(in.UserIDs) > 0 {
-		fmt.Fprintf(&b, "- user_ids: %v\n", in.UserIDs)
+	if in.SetUserIDs {
+		if len(in.UserIDs) == 0 {
+			fmt.Fprintf(&b, "- user_ids: (quitar todos los asignados)\n")
+		} else {
+			fmt.Fprintf(&b, "- user_ids: %v\n", in.UserIDs)
+		}
 	}
 	if in.SetActive {
 		if in.Active {

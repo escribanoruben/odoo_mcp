@@ -22,8 +22,8 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 ## Escrituras
 
 - **`create_task`** / **`update_task`**: el campo `description` de Odoo es **HTML**. Texto del LLM en markdown → usa `description_format: "markdown"` (GFM). Texto sin formato → `plain`. HTML listo → omite el campo o `description_format: "html"` (defecto).
-- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids`.
-- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Archivar: `set_active: true` y `active: false`.
+- **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids` (si omites, la tarea queda **sin asignados**; Odoo por defecto autoasignaría al usuario API).
+- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Asignados: `set_user_ids: true` y `user_ids` (lista vacía quita asignación). Archivar: `set_active: true` y `active: false`.
 
 El servidor pide **confirmación MCP (elicitation)** con un resumen antes de escribir. Si el usuario rechaza, no se ejecuta. En clientes sin elicitation el servidor aborta salvo `confirm_writes=optional`.
 

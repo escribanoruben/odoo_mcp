@@ -293,9 +293,8 @@ func (c *Client) CreateTask(ctx context.Context, v CreateTaskValues) (int, error
 	if v.DateDeadline != "" {
 		vals["date_deadline"] = v.DateDeadline
 	}
-	if len(v.UserIDs) > 0 {
-		vals["user_ids"] = [][]interface{}{{6, 0, v.UserIDs}}
-	}
+	// Sin user_ids explícitos Odoo suele autoasignar al usuario de la API; (5) deja la tarea sin asignados.
+	vals["user_ids"] = [][]interface{}{odooMany2manySet(v.UserIDs)}
 
 	var id int
 	raw, err := c.executeKW(ctx, modelTask, "create", []interface{}{vals}, nil)
@@ -315,8 +314,17 @@ type UpdateTaskValues struct {
 	StageID      *int    `json:"stage_id,omitempty"`
 	Priority     *string `json:"priority,omitempty"`
 	DateDeadline *string `json:"date_deadline,omitempty"`
-	UserIDs      []int   `json:"user_ids,omitempty"`
-	Active       *bool   `json:"active,omitempty"`
+	UserIDs      []int `json:"user_ids,omitempty"`
+	SetUserIDs   bool  `json:"set_user_ids,omitempty"`
+	Active       *bool `json:"active,omitempty"`
+}
+
+// odooMany2manySet comando ORM: (6,0,ids) o (5) si ids vacío (desvincular todos).
+func odooMany2manySet(ids []int) []interface{} {
+	if len(ids) == 0 {
+		return []interface{}{5}
+	}
+	return []interface{}{6, 0, ids}
 }
 
 // UpdateTask actualiza una tarea existente.
@@ -344,8 +352,8 @@ func (c *Client) UpdateTask(ctx context.Context, taskID int, v UpdateTaskValues)
 	if v.Active != nil {
 		vals["active"] = *v.Active
 	}
-	if len(v.UserIDs) > 0 {
-		vals["user_ids"] = [][]interface{}{{6, 0, v.UserIDs}}
+	if v.SetUserIDs {
+		vals["user_ids"] = [][]interface{}{odooMany2manySet(v.UserIDs)}
 	}
 	if len(vals) == 0 {
 		return fmt.Errorf("indica al menos un campo a actualizar")
