@@ -19,7 +19,7 @@ import (
 
 var (
 	serverName    = "odoo-mcp"
-	serverVersion = "0.4.1"
+	serverVersion = "0.4.2"
 )
 
 func main() {
