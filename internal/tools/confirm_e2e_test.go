@@ -36,7 +36,7 @@ func (c *recordingClient) ReadUsers(ctx context.Context, ids []int) ([]map[strin
 	return nil, nil
 }
 
-func (c *recordingClient) GetTask(ctx context.Context, taskID int) (map[string]interface{}, error) {
+func (c *recordingClient) GetTask(ctx context.Context, taskID int, _ bool) (map[string]interface{}, error) {
 	return nil, nil
 }
 

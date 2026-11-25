@@ -43,8 +43,8 @@ odoo-mcp -list-projects
 | `get_session_user` | `res.users` id de la sesión (usuario de la API key) |
 | `list_users` | Usuarios internos (`search` por nombre) |
 | `list_projects` | Proyectos visibles |
-| `list_tasks` | Tareas (`project_id`, `assigned_user_id`, `open_only`; incluye `assignees`) |
-| `get_task` | Detalle de una tarea |
+| `list_tasks` | Tareas (`search`, filtros; sin `description` por defecto; `include_description` opcional) |
+| `get_task` | Detalle (`include_description` opcional para el Html) |
 | `list_task_stages` | Columnas Kanban de un proyecto |
 | `create_task` | Nueva tarea (con confirmación) |
 | `update_task` | Actualizar o archivar (con confirmación) |

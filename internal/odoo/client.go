@@ -21,15 +21,47 @@ const (
 	maxTaskLimit     = 200
 )
 
-var taskListFields = []string{
-	"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
+var taskListFieldsLite = []string{
+	"id", "name", "project_id", "stage_id", "personal_stage_type_id",
 	"priority", "date_deadline", "user_ids", "tag_ids", "active",
 }
 
-var taskDetailFields = []string{
-	"id", "name", "description", "project_id", "stage_id", "personal_stage_type_id",
+var taskListFields = append(append([]string{}, taskListFieldsLite...), "description")
+
+var taskDetailFieldsLite = []string{
+	"id", "name", "project_id", "stage_id", "personal_stage_type_id",
 	"priority", "date_deadline", "user_ids", "tag_ids", "active",
 	"parent_id", "child_ids",
+}
+
+var taskDetailFields = append(append([]string{}, taskDetailFieldsLite...), "description")
+
+func taskListFieldsFor(includeDescription bool) []string {
+	if includeDescription {
+		return taskListFields
+	}
+	return taskListFieldsLite
+}
+
+func taskDetailFieldsFor(includeDescription bool) []string {
+	if includeDescription {
+		return taskDetailFields
+	}
+	return taskDetailFieldsLite
+}
+
+// appendTaskTextSearch añade filtro OR name/description ilike (búsqueda en servidor, sin traer el HTML).
+func appendTaskTextSearch(domain []interface{}, query string) []interface{} {
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return domain
+	}
+	like := "%" + q + "%"
+	return append(domain,
+		"|",
+		[]interface{}{"name", "ilike", like},
+		[]interface{}{"description", "ilike", like},
+	)
 }
 
 // Client habla con la API JSON-RPC externa de Odoo (/jsonrpc).
@@ -202,6 +234,8 @@ type ListTasksParams struct {
 	Limit          int
 	AssignedUserID int // user_ids contiene este res.users
 	OpenOnly       bool // activas y etapa no plegada (pendientes)
+	Search         string // ilike en name y description (solo filtra; no obliga a devolver description)
+	IncludeDescription bool // si false, omite description (evita HTML/base64 enorme en listados)
 }
 
 // ListTasks lista tareas según ListTasksParams.
@@ -226,8 +260,9 @@ func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string
 		domain = append(domain, []interface{}{"stage_id.fold", "=", false})
 		domain = append(domain, []interface{}{"personal_stage_type_id.fold", "=", false})
 	}
+	domain = appendTaskTextSearch(domain, p.Search)
 	raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
-		"fields": taskListFields,
+		"fields": taskListFieldsFor(p.IncludeDescription),
 		"limit": limit,
 		"order": "priority desc, id desc",
 	})
@@ -237,12 +272,12 @@ func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string
 	return decodeRecordList(raw)
 }
 
-// GetTask obtiene una tarea por ID.
-func (c *Client) GetTask(ctx context.Context, taskID int) (map[string]interface{}, error) {
+// GetTask obtiene una tarea por ID. includeDescription false omite el campo Html (imágenes base64, etc.).
+func (c *Client) GetTask(ctx context.Context, taskID int, includeDescription bool) (map[string]interface{}, error) {
 	raw, err := c.executeKW(ctx, modelTask, "read", []interface{}{
 		[]int{taskID},
 	}, map[string]interface{}{
-		"fields": taskDetailFields,
+		"fields": taskDetailFieldsFor(includeDescription),
 	})
 	if err != nil {
 		return nil, err
