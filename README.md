@@ -7,7 +7,7 @@ Puedes usarlo de dos formas equivalentes:
 | Modo | Para quién | Actualizar |
 |------|------------|------------|
 | **[Docker (GHCR)](docs/INSTALL-DOCKER.md)** | Quien prefiera auditar la imagen o no instalar binarios en el host | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` |
-| **[Binario (GoReleaser)](docs/INSTALL-BINARY.md)** | Quien quiera ejecutar el proceso directamente, sin contenedor | Volver a ejecutar [`scripts/install-binary.sh`](scripts/install-binary.sh) |
+| **[Binario (GoReleaser)](docs/INSTALL-BINARY.md)** | Quien quiera ejecutar el proceso directamente, sin contenedor | `brew upgrade odoo-mcp`, `scoop update odoo-mcp` (Windows/macOS/Linux) o [`scripts/install-binary.sh`](scripts/install-binary.sh) |
 
 Registro en clientes (Cursor, Claude Code, Kiro, Codex, OpenCode…): [docs/CLIENTES.md](docs/CLIENTES.md).
 

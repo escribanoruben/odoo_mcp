@@ -6,7 +6,7 @@
 |---|--------|---------|
 | **Guía** | [INSTALL-DOCKER.md](INSTALL-DOCKER.md) | [INSTALL-BINARY.md](INSTALL-BINARY.md) |
 | **Confianza** | Ejecutas la imagen construida en CI; no instala nada en el host salvo el runtime | Puedes verificar checksums de la release o compilar `make build` |
-| **Actualizar** | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` | `scripts/install-binary.sh` de nuevo |
+| **Actualizar** | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` | Homebrew / Scoop (`brew upgrade`, `scoop update`) o `scripts/install-binary.sh` — [INSTALL-BINARY.md](INSTALL-BINARY.md) |
 | **Config** | Variables de entorno (`odoo-mcp.env`) | `~/.config/odoo-mcp/config.toml` o las mismas variables |
 
 ## Clientes

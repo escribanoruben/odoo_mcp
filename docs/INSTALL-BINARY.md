@@ -4,6 +4,38 @@ Los binarios se generan con **[GoReleaser](https://goreleaser.com)** en cada tag
 
 Plataformas: Linux y macOS (`amd64`, `arm64`), Windows (`amd64`).
 
+## Homebrew (macOS / Linux)
+
+Con [Homebrew](https://brew.sh), añade el tap una vez e instala o actualiza:
+
+```bash
+brew tap escribanoruben/tap https://github.com/escribanoruben/homebrew-tap
+brew install odoo-mcp
+```
+
+```bash
+brew upgrade odoo-mcp
+```
+
+Los binarios salen de [GitHub Releases](https://github.com/escribanoruben/odoo_mcp/releases); el tap está en [escribanoruben/homebrew-tap](https://github.com/escribanoruben/homebrew-tap).
+
+Después configura credenciales y registra el binario en tu cliente MCP: [CLIENTES.md](CLIENTES.md#binario).
+
+## Scoop (Windows)
+
+Con [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add escribanoruben https://github.com/escribanoruben/scoop-bucket
+scoop install escribanoruben/odoo-mcp
+```
+
+```powershell
+scoop update odoo-mcp
+```
+
+Manifiestos en [escribanoruben/scoop-bucket](https://github.com/escribanoruben/scoop-bucket). Misma configuración MCP que con el binario manual.
+
 ## Instalación rápida (Linux / macOS)
 
 Sustituye `OWNER` si usas un fork:
@@ -36,7 +68,11 @@ odoo-mcp -version
 
 ## Actualizar
 
-Vuelve a ejecutar el script de instalación (sobrescribe el binario):
+**Homebrew:** `brew upgrade odoo-mcp` (ver sección anterior).
+
+**Scoop:** `scoop update odoo-mcp`.
+
+**Script (Linux / macOS):** vuelve a ejecutar la instalación (sobrescribe el binario):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/escribanoruben/odoo_mcp/main/scripts/install-binary.sh | sh
