@@ -2,18 +2,75 @@
 
 Servidor [MCP](https://modelcontextprotocol.io) para **Odoo** (proyectos y tareas) vía JSON-RPC.
 
-Puedes usarlo de dos formas equivalentes:
-
-| Modo | Para quién | Actualizar |
-|------|------------|------------|
-| **[Docker (GHCR)](docs/INSTALL-DOCKER.md)** | Quien prefiera auditar la imagen o no instalar binarios en el host | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` |
-| **[Binario (GoReleaser)](docs/INSTALL-BINARY.md)** | Quien quiera ejecutar el proceso directamente, sin contenedor | `brew upgrade odoo-mcp`, `scoop update odoo-mcp` (Windows/macOS/Linux) o [`scripts/install-binary.sh`](scripts/install-binary.sh) |
-
 Registro en clientes (Cursor, Claude Code, Kiro, Codex, OpenCode…): [docs/CLIENTES.md](docs/CLIENTES.md).
 
 Limitar un repo a **uno o varios proyectos** (`ODOO_PROJECT_IDS`): [docs/WORKSPACE-SCOPING.md](docs/WORKSPACE-SCOPING.md).
 
 **Prod + staging** en la misma máquina (varios servidores MCP): [docs/MULTI-INSTANCE.md](docs/MULTI-INSTANCE.md).
+
+## Instalar
+
+Docker o binario en el host son equivalentes. Detalle ampliado: [docs/INSTALL-MCP.md](docs/INSTALL-MCP.md).
+
+### Docker (GHCR)
+
+[Quien prefiera la imagen de CI](docs/INSTALL-DOCKER.md) sin instalar el binario en el host:
+
+```bash
+docker pull ghcr.io/escribanoruben/odoo_mcp:latest
+```
+
+Actualizar: mismo `docker pull`.
+
+### Binario
+
+Publicado en [GitHub Releases](https://github.com/escribanoruben/odoo_mcp/releases) (GoReleaser).
+
+#### Homebrew (macOS / Linux)
+
+Con [Homebrew](https://brew.sh), añade el tap una vez:
+
+```bash
+brew tap escribanoruben/tap https://github.com/escribanoruben/homebrew-tap
+brew install odoo-mcp
+```
+
+Actualizar:
+
+```bash
+brew upgrade odoo-mcp
+```
+
+Tap: [escribanoruben/homebrew-tap](https://github.com/escribanoruben/homebrew-tap).
+
+#### Scoop (Windows)
+
+Con [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add escribanoruben https://github.com/escribanoruben/scoop-bucket
+scoop install escribanoruben/odoo-mcp
+```
+
+Actualizar:
+
+```powershell
+scoop update odoo-mcp
+```
+
+Bucket: [escribanoruben/scoop-bucket](https://github.com/escribanoruben/scoop-bucket).
+
+#### Script (Linux / macOS)
+
+Sin gestor de paquetes:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/escribanoruben/odoo_mcp/main/scripts/install-binary.sh | sh
+```
+
+Variables, instalación manual y checksums: [docs/INSTALL-BINARY.md](docs/INSTALL-BINARY.md).
+
+Tras instalar el binario, configura credenciales y el cliente MCP: [docs/CLIENTES.md#binario](docs/CLIENTES.md#binario).
 
 ## Requisitos en Odoo
 
