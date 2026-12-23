@@ -9,7 +9,7 @@ import (
 
 func clearOdooEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD", "ODOO_MCP_CONFIRM_WRITES", "ODOO_PROJECT_IDS"} {
+	for _, k := range []string{"ODOO_URL", "ODOO_DATABASE", "ODOO_USERNAME", "ODOO_API_KEY", "ODOO_PASSWORD", "ODOO_MCP_CONFIRM_WRITES", "ODOO_PROJECT_IDS", "ODOO_MCP_BACKUP_ENABLED", "ODOO_MCP_BACKUP_DIR", "ODOO_MCP_BACKUP_KEEP", "ODOO_MCP_BACKUP_GUARD_WRITES"} {
 		t.Setenv(k, "")
 	}
 }
@@ -243,5 +243,122 @@ api_key = "k"
 	sc, _ := cfg.ProjectScope()
 	if !sc.Allows(57) || sc.Allows(99) {
 		t.Fatal("Allows")
+	}
+}
+
+func TestLoad_EmptyProjectIDsEnvPreservesTOML(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+
+[server]
+project_ids = [42]
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODOO_PROJECT_IDS", "")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.ProjectIDs) != 1 || cfg.Server.ProjectIDs[0] != 42 {
+		t.Fatalf("ProjectIDs = %v, se esperaba [42]", cfg.Server.ProjectIDs)
+	}
+}
+
+func TestLoad_UnknownTOMLKeyFails(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+
+[server]
+confirm_write = "optional"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("esperaba error por clave TOML desconocida")
+	}
+}
+
+func TestLoad_BackupEnvOverrides(t *testing.T) {
+	clearOdooEnv(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODOO_MCP_BACKUP_ENABLED", "true")
+	t.Setenv("ODOO_MCP_BACKUP_DIR", "/tmp/odoo-backup-test")
+	t.Setenv("ODOO_MCP_BACKUP_KEEP", "7")
+	t.Setenv("ODOO_MCP_BACKUP_GUARD_WRITES", "full")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Backup.IsEnabled() {
+		t.Fatal("backup debería estar activado")
+	}
+	if cfg.Backup.Dir != "/tmp/odoo-backup-test" {
+		t.Fatalf("Dir = %q", cfg.Backup.Dir)
+	}
+	if cfg.Backup.Keep != 7 {
+		t.Fatalf("Keep = %d", cfg.Backup.Keep)
+	}
+	if cfg.Backup.GuardWrites != "full" {
+		t.Fatalf("GuardWrites = %q", cfg.Backup.GuardWrites)
+	}
+}
+
+func TestLoad_InvalidBackupEnv(t *testing.T) {
+	cases := []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{"bool inválido", "ODOO_MCP_BACKUP_ENABLED", "quizas"},
+		{"keep no entero", "ODOO_MCP_BACKUP_KEEP", "muchos"},
+		{"keep cero", "ODOO_MCP_BACKUP_KEEP", "0"},
+		{"guard inválido", "ODOO_MCP_BACKUP_GUARD_WRITES", "maybe"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearOdooEnv(t)
+			path := filepath.Join(t.TempDir(), "config.toml")
+			content := `
+[odoo]
+url = "https://odoo.test"
+database = "db"
+username = "user@test"
+api_key = "k"
+`
+			if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(path); err == nil {
+				t.Fatalf("esperaba error con %s=%q", tc.key, tc.value)
+			}
+		})
 	}
 }

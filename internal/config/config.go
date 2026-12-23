@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,7 +19,7 @@ type Config struct {
 	Server ServerConfig `toml:"server"`
 	Backup BackupConfig `toml:"backup"`
 
-	projectIDEnvErr error
+	envErr error
 }
 
 // ServerConfig configura el comportamiento del servidor MCP.
@@ -55,7 +56,9 @@ func Load(path string) (*Config, error) {
 	missing := false
 
 	if data, err := os.ReadFile(path); err == nil {
-		if err := toml.Unmarshal(data, &cfg); err != nil {
+		dec := toml.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&cfg); err != nil {
 			return nil, fmt.Errorf("parse config %q: %w", path, err)
 		}
 	} else if errors.Is(err, fs.ErrNotExist) {
@@ -65,8 +68,8 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.applyEnv()
-	if cfg.projectIDEnvErr != nil {
-		return nil, cfg.projectIDEnvErr
+	if cfg.envErr != nil {
+		return nil, cfg.envErr
 	}
 	cfg.normalize()
 	cfg.Backup.applyDefaults()
@@ -107,23 +110,37 @@ func (c *Config) applyEnv() {
 	if v := os.Getenv("ODOO_MCP_CONFIRM_WRITES"); v != "" {
 		c.Server.ConfirmWrites = v
 	}
-	if v, ok := os.LookupEnv("ODOO_PROJECT_IDS"); ok {
+	// Una variable vacía no debe borrar el scope definido en el TOML.
+	if v := os.Getenv("ODOO_PROJECT_IDS"); v != "" {
 		sc, err := scope.Parse(v)
 		if err != nil {
-			c.projectIDEnvErr = fmt.Errorf("ODOO_PROJECT_IDS: %w", err)
+			c.envErr = fmt.Errorf("ODOO_PROJECT_IDS: %w", err)
 			return
 		}
 		c.Server.ProjectIDs = sc.IDs()
 		c.Server.ProjectID = 0
 	}
-	if v, ok := os.LookupEnv("ODOO_MCP_BACKUP_DIR"); ok && v != "" {
+	if v := os.Getenv("ODOO_MCP_BACKUP_DIR"); v != "" {
 		c.Backup.Dir = v
 	}
-	if v, ok := os.LookupEnv("ODOO_MCP_BACKUP_ENABLED"); ok {
-		enabled, err := strconv.ParseBool(strings.TrimSpace(v))
-		if err == nil {
-			c.Backup.Enabled = &enabled
+	if v := strings.TrimSpace(os.Getenv("ODOO_MCP_BACKUP_ENABLED")); v != "" {
+		enabled, err := strconv.ParseBool(v)
+		if err != nil {
+			c.envErr = fmt.Errorf("ODOO_MCP_BACKUP_ENABLED: valor booleano inválido %q", v)
+			return
 		}
+		c.Backup.Enabled = &enabled
+	}
+	if v := strings.TrimSpace(os.Getenv("ODOO_MCP_BACKUP_KEEP")); v != "" {
+		keep, err := strconv.Atoi(v)
+		if err != nil || keep <= 0 {
+			c.envErr = fmt.Errorf("ODOO_MCP_BACKUP_KEEP: debe ser un entero > 0; valor: %q", v)
+			return
+		}
+		c.Backup.Keep = keep
+	}
+	if v := strings.TrimSpace(os.Getenv("ODOO_MCP_BACKUP_GUARD_WRITES")); v != "" {
+		c.Backup.GuardWrites = v
 	}
 }
 

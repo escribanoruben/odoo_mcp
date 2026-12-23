@@ -1,4 +1,6 @@
 # Copia a ~/.config/odoo-mcp/config.toml (o la ruta de -config).
+# Permisos recomendados: chmod 600 ~/.config/odoo-mcp/config.toml
+# En Windows: %USERPROFILE%\.config\odoo-mcp\config.toml (dentro de tu perfil; no lo subas a git).
 # Varios Odoo (prod + staging): ficheros distintos, p. ej. production.toml y staging.toml
 # (ver docs/MULTI-INSTANCE.md). Docker: config/odoo-mcp.*.env.example
 
