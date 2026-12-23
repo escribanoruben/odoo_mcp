@@ -4,7 +4,19 @@ Los binarios se generan con **[GoReleaser](https://goreleaser.com)** en cada tag
 
 Plataformas: Linux y macOS (`amd64`, `arm64`), Windows (`amd64`).
 
-Homebrew, Scoop y el script de una línea están en el [README](../README.md#instalar) del repositorio.
+Homebrew, Scoop y el script de una línea están en el [README](../README.md#otras-formas-de-instalar) del repositorio.
+
+## Windows (Scoop)
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+scoop bucket add escribanoruben https://github.com/escribanoruben/scoop-bucket
+scoop install odoo-mcp
+odoo-mcp -version
+```
+
+Actualizar: `scoop update` y `scoop update odoo-mcp`. La configuración por defecto vive en `%USERPROFILE%\.config\odoo-mcp\config.toml`. Guía completa de credenciales y proyecto concreto en el [README](../README.md#windows-recomendado-scoop).
 
 ## Instalación rápida (Linux / macOS)
 
@@ -25,8 +37,8 @@ Instala en `~/.local/bin/odoo-mcp`. Variables útiles:
 ## Instalación manual
 
 1. Descarga el archivo `odoo-mcp_<versión>_<os>_<arch>.tar.gz` (o `.zip` en Windows) de la release.
-2. Extrae el binario `odoo-mcp` y colócalo en el `PATH`.
-3. Copia [`config.example.toml`](../config.example.toml) a `~/.config/odoo-mcp/config.toml` y rellena credenciales.
+2. Extrae el binario `odoo-mcp` (`odoo-mcp.exe` en Windows) y colócalo en el `PATH`.
+3. Copia [`config.example.toml`](../config.example.toml) a `~/.config/odoo-mcp/config.toml` (en Windows: `%USERPROFILE%\.config\odoo-mcp\config.toml`) y rellena credenciales. Restringe sus permisos (`chmod 600` en Unix; no lo subas a git).
 
 O usa las mismas variables de entorno que Docker (`ODOO_URL`, `ODOO_DATABASE`, …) sin TOML.
 
@@ -38,7 +50,7 @@ odoo-mcp -version
 
 ## Actualizar
 
-**Homebrew / Scoop / script:** ver [README](../README.md#instalar).
+**Homebrew / Scoop / script:** ver [README](../README.md#otras-formas-de-instalar).
 
 **Script (Linux / macOS):** vuelve a ejecutar la instalación (sobrescribe el binario):
 

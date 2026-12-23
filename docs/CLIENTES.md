@@ -3,7 +3,9 @@
 El servidor habla por **stdio**: el cliente lanza un proceso y se comunica por stdin/stdout.
 
 - **Docker**: `docker run -i --rm --env-file … ghcr.io/…/odoo_mcp:latest`
-- **Binario**: `odoo-mcp` con `-config ~/.config/odoo-mcp/config.toml` o variables `ODOO_*` en el bloque `env`
+- **Binario**: `odoo-mcp` con `-config ~/.config/odoo-mcp/config.toml` (en Windows `%USERPROFILE%\.config\odoo-mcp\config.toml`; si usas la ruta por defecto no hace falta `-config`) o variables `ODOO_*` en el bloque `env`
+
+En Windows la instalación recomendada es **Scoop**: ver [README](../README.md#windows-recomendado-scoop) y [INSTALL-BINARY.md](INSTALL-BINARY.md#windows-scoop).
 
 Sustituye rutas y `ghcr.io/escribanoruben/odoo_mcp` si usas otro owner.
 
@@ -128,7 +130,9 @@ Alternativa sin TOML (solo variables en el cliente):
 }
 ```
 
-> No commitees API keys: usa `env` solo en `mcp.json` local o en el TOML en `~/.config`.
+En Windows (Scoop) el mismo ejemplo funciona con `"command": "odoo-mcp"`; si usas una config personalizada, la ruta en `args` debe ser Windows (`C:\\Users\\TU_USUARIO\\.config\\odoo-mcp\\config.toml` o con `/`). Para limitar el workspace a un proyecto añade `"env": {"ODOO_PROJECT_IDS": "42"}`; plantilla: [`.cursor/mcp.json.windows.example`](../.cursor/mcp.json.windows.example).
+
+> No commitees API keys: usa `env` solo en `mcp.json` local o en el TOML en `~/.config` (Windows: `%USERPROFILE%\.config`).
 
 ### Claude Code
 

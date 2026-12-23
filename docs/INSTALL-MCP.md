@@ -6,8 +6,12 @@
 |---|--------|---------|
 | **Guía** | [INSTALL-DOCKER.md](INSTALL-DOCKER.md) | [INSTALL-BINARY.md](INSTALL-BINARY.md) |
 | **Confianza** | Ejecutas la imagen construida en CI; no instala nada en el host salvo el runtime | Puedes verificar checksums de la release o compilar `make build` |
-| **Actualizar** | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` | [README](../README.md#instalar) (`brew`, `scoop`, script); detalle en [INSTALL-BINARY.md](INSTALL-BINARY.md) |
+| **Actualizar** | `docker pull ghcr.io/escribanoruben/odoo_mcp:latest` | [README](../README.md#otras-formas-de-instalar) (`brew`, `scoop`, script); detalle en [INSTALL-BINARY.md](INSTALL-BINARY.md) |
 | **Config** | Variables de entorno (`odoo-mcp.env`) | `~/.config/odoo-mcp/config.toml` o las mismas variables |
+
+## Instalación rápida en Windows
+
+Usa **Scoop** y sigue el [README](../README.md#windows-recomendado-scoop): instala Scoop, añade el bucket `escribanoruben/scoop-bucket`, `scoop install odoo-mcp`, obtén la API key de Odoo y crea `%USERPROFILE%\.config\odoo-mcp\config.toml`. Después limita el proyecto con `ODOO_PROJECT_IDS` en el `mcp.json` del workspace.
 
 ## Clientes
 

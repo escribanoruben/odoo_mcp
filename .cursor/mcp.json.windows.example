@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "odoo-mcp",
+      "env": {
+        "ODOO_PROJECT_IDS": "42"
+      }
+    }
+  }
+}

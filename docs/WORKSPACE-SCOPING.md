@@ -31,6 +31,23 @@ Lecturas y `update_task` solo dentro del alcance. Las respuestas pueden incluir 
 
 ## Ejemplo (un proyecto)
 
+En Windows (Scoop), con `config.toml` en `%USERPROFILE%\.config\odoo-mcp\config.toml`, no hace falta `args`; solo `command` y `env`:
+
+```json
+{
+  "mcpServers": {
+    "odoo": {
+      "command": "odoo-mcp",
+      "env": {
+        "ODOO_PROJECT_IDS": "42"
+      }
+    }
+  }
+}
+```
+
+Ejemplo completo con `-config`:
+
 ```json
 {
   "mcpServers": {
@@ -44,6 +61,8 @@ Lecturas y `update_task` solo dentro del alcance. Las respuestas pueden incluir 
   }
 }
 ```
+
+En Windows el argumento de `-config` sería `"C:\\Users\\TU_USUARIO\\.config\\odoo-mcp\\config.toml"` (o con `/`). Plantilla: [`.cursor/mcp.json.windows.example`](../.cursor/mcp.json.windows.example).
 
 ## Ejemplo (varios)
 
