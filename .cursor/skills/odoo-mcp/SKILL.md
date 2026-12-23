@@ -25,7 +25,7 @@ Servidor MCP sobre Odoo **Proyecto** (`project.project`, `project.task`). Respue
 
 - **`create_task`** / **`update_task`**: el campo `description` de Odoo es **HTML**. Texto del LLM en markdown → usa `description_format: "markdown"` (GFM). Texto sin formato → `plain`. HTML listo → omite el campo o `description_format: "html"` (defecto).
 - **`create_task`**: obligatorios `name` y `project_id`. Opcionales: `description`, `description_format`, `stage_id`, `priority` (`"0"`|`"1"`|`"2"`), `date_deadline` (`YYYY-MM-DD`), `user_ids` (si omites, la tarea queda **sin asignados**), `tag_ids` (solo IDs existentes), `set_color` + `color` (0–11, tarjeta kanban).
-- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar. Asignados: `set_user_ids: true` y `user_ids` (lista vacía quita asignación). Etiquetas: `set_tag_ids: true` y `tag_ids` (vacío quita todas). Color: `set_color: true` y `color`. Archivar: `set_active: true` y `active: false`.
+- **`update_task`**: obligatorio `task_id`. Solo envía campos a cambiar; si no envías ningún campo, falla antes de pedir confirmación. Descripción: `description` (no vacía) o `set_description: true` con `description: ""` para borrarla. Fecha límite: `date_deadline` (no vacía) o `set_date_deadline: true` con `date_deadline: ""` para borrarla. Asignados: `set_user_ids: true` y `user_ids` (lista vacía quita asignación). Etiquetas: `set_tag_ids: true` y `tag_ids` (vacío quita todas). Color: `set_color: true` y `color` (0–11). Archivar: `set_active: true` y `active: false`.
 
 El servidor pide **confirmación MCP (elicitation)** con un resumen antes de escribir. Si el usuario rechaza, no se ejecuta. En clientes sin elicitation el servidor aborta salvo `confirm_writes=optional`.
 

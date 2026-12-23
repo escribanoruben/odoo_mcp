@@ -94,8 +94,9 @@ func decisionFromResult(res *mcp.ElicitResult) error {
 	if res.Action != "accept" {
 		return fmt.Errorf("operación de escritura cancelada por el usuario (acción: %q)", res.Action)
 	}
-	if v, ok := res.Content["confirm"].(bool); ok && !v {
-		return fmt.Errorf("operación de escritura cancelada: el usuario no confirmó")
+	confirm, ok := res.Content["confirm"].(bool)
+	if !ok || !confirm {
+		return fmt.Errorf("operación de escritura cancelada: se requiere confirm: true")
 	}
 	return nil
 }
@@ -157,8 +158,12 @@ func updateTaskSummary(in updateTaskInput) string {
 	if in.Name != "" {
 		fmt.Fprintf(&b, "- name: %q\n", in.Name)
 	}
-	if in.Description != "" {
-		writeDescriptionSummary(&b, in.Description, in.DescriptionFormat)
+	if in.Description != "" || in.SetDescription {
+		if in.Description == "" {
+			fmt.Fprintf(&b, "- description: (borrar descripción)\n")
+		} else {
+			writeDescriptionSummary(&b, in.Description, in.DescriptionFormat)
+		}
 	}
 	if in.StageID > 0 {
 		fmt.Fprintf(&b, "- stage_id: %d\n", int(in.StageID))
@@ -166,8 +171,12 @@ func updateTaskSummary(in updateTaskInput) string {
 	if in.Priority != "" {
 		fmt.Fprintf(&b, "- priority: %s\n", in.Priority)
 	}
-	if in.DateDeadline != "" {
-		fmt.Fprintf(&b, "- date_deadline: %s\n", in.DateDeadline)
+	if in.DateDeadline != "" || in.SetDateDeadline {
+		if in.DateDeadline == "" {
+			fmt.Fprintf(&b, "- date_deadline: (borrar fecha límite)\n")
+		} else {
+			fmt.Fprintf(&b, "- date_deadline: %s\n", in.DateDeadline)
+		}
 	}
 	if in.SetUserIDs {
 		if len(in.UserIDs) == 0 {

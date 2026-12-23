@@ -21,7 +21,11 @@ func registerTagTools(server *mcp.Server, client OdooClient, opts Options) {
 
 func handleListTaskTags(client OdooClient, opts Options) mcp.ToolHandlerFor[listTaskTagsInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in listTaskTagsInput) (*mcp.CallToolResult, any, error) {
-		tags, err := client.ListTaskTags(ctx, in.Search, int(in.Limit))
+		limit, err := nonNegativeInt(in.Limit, "limit")
+		if err != nil {
+			return toolError(err)
+		}
+		tags, err := client.ListTaskTags(ctx, in.Search, limit)
 		if err != nil {
 			return toolError(err)
 		}

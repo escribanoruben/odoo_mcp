@@ -38,7 +38,8 @@ func TestDecisionFromResult(t *testing.T) {
 		{"nil", nil, true},
 		{"decline", &mcp.ElicitResult{Action: "decline"}, true},
 		{"cancel", &mcp.ElicitResult{Action: "cancel"}, true},
-		{"accept sin content", &mcp.ElicitResult{Action: "accept"}, false},
+		{"accept sin content", &mcp.ElicitResult{Action: "accept"}, true},
+		{"accept confirm string", &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": "true"}}, true},
 		{"accept confirm true", &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": true}}, false},
 		{"accept confirm false", &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirm": false}}, true},
 	}

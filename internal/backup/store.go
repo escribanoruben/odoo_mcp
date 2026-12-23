@@ -34,13 +34,13 @@ type CreateResult struct {
 
 func NewStore(dir, url, database string, projectIDs []int, keep int, guardWrites string, client OdooClient) *Store {
 	return &Store{
-		dir:           dir,
-		url:           url,
-		database:      database,
-		projectIDs:    append([]int(nil), projectIDs...),
-		keep:          keep,
-		guardWrites:   guardWrites,
-		client:        client,
+		dir:         dir,
+		url:         url,
+		database:    database,
+		projectIDs:  append([]int(nil), projectIDs...),
+		keep:        keep,
+		guardWrites: guardWrites,
+		client:      client,
 	}
 }
 
@@ -60,7 +60,13 @@ func (s *Store) Dir() string {
 }
 
 func (s *Store) CreateSnapshot(ctx context.Context) (*CreateResult, error) {
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.createSnapshotLocked(ctx)
+}
+
+func (s *Store) createSnapshotLocked(ctx context.Context) (*CreateResult, error) {
+	if err := prepareBackupDir(s.dir); err != nil {
 		return nil, err
 	}
 	if err := ensureGitRepo(s.dir); err != nil {
@@ -115,6 +121,44 @@ func (s *Store) CreateSnapshot(ctx context.Context) (*CreateResult, error) {
 	}, nil
 }
 
+// prepareBackupDir solo acepta un directorio nuevo/vacío, uno con .pre-mutation
+// de un guard previo, o un repo de backup ya inicializado (.git). Así evitamos
+// versionar ficheros ajenos si backup.dir apunta a un directorio existente.
+func prepareBackupDir(dir string) error {
+	info, err := os.Stat(dir)
+	if os.IsNotExist(err) {
+		return os.MkdirAll(dir, 0o755)
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("backup dir %q no es un directorio", dir)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+	allowed := true
+	for _, e := range entries {
+		switch e.Name() {
+		case ".git":
+			return nil
+		case ".pre-mutation":
+			continue
+		default:
+			allowed = false
+		}
+	}
+	if allowed {
+		return nil
+	}
+	return fmt.Errorf("directorio de backup %q no está vacío y no es un repo de backup (sin .git); usa un directorio dedicado", dir)
+}
+
 func (s *Store) ListSnapshots() ([]SnapshotInfo, error) {
 	return gitListSnapshots(s.dir, s.keep)
 }
@@ -123,6 +167,9 @@ func (s *Store) GetTask(projectID, taskID int, commit string) (map[string]interf
 	rel := filepath.Join("projects", strconv.Itoa(projectID), "tasks", strconv.Itoa(taskID)+".json")
 	rel = filepath.ToSlash(rel)
 	if commit != "" {
+		if !validCommit(commit) {
+			return nil, fmt.Errorf("commit inválido %q: se espera un SHA hexadecimal de 7 a 64 caracteres", commit)
+		}
 		data, err := gitShowFile(s.dir, commit, rel)
 		if err != nil {
 			return nil, err
@@ -142,7 +189,9 @@ func (s *Store) GuardBeforeCreate(ctx context.Context) error {
 	if s.guardWrites != "full" {
 		return nil
 	}
-	return s.runFirstWriteGuard(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runFirstWriteGuardLocked(ctx)
 }
 
 // GuardBeforeUpdate guarda pre-mutación (light/full) y opcionalmente delta (full).
@@ -150,8 +199,10 @@ func (s *Store) GuardBeforeUpdate(ctx context.Context, task map[string]interface
 	if s.guardWrites == "off" {
 		return nil
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.guardWrites == "full" {
-		if err := s.runFirstWriteGuard(ctx); err != nil {
+		if err := s.runFirstWriteGuardLocked(ctx); err != nil {
 			return err
 		}
 	}
@@ -170,13 +221,11 @@ func (s *Store) GuardBeforeUpdate(ctx context.Context, task map[string]interface
 	return nil
 }
 
-func (s *Store) runFirstWriteGuard(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *Store) runFirstWriteGuardLocked(ctx context.Context) error {
 	if s.firstWriteGuard {
 		return nil
 	}
-	if _, err := s.CreateSnapshot(ctx); err != nil {
+	if _, err := s.createSnapshotLocked(ctx); err != nil {
 		return fmt.Errorf("backup guard snapshot: %w", err)
 	}
 	s.firstWriteGuard = true

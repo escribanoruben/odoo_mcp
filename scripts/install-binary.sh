@@ -34,12 +34,23 @@ case "$os" in
 esac
 
 if [ "$VERSION" = "latest" ]; then
-	asset_url="$(curl -fsSL "${API}/latest" | grep -Eo "\"browser_download_url\": \"[^\"]+odoo-mcp_[^\"]+_${os}_${arch}\\.tar\\.gz\"" | head -1 | sed 's/"browser_download_url": "//; s/"$//')"
+	release_json="$(curl -fsSL "${API}/latest")"
+	tag="$(printf '%s' "$release_json" | grep -Eo '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed -E 's/.*"([^"]+)"$/\1/')"
+	ver="${tag#v}"
+	pattern="\"browser_download_url\"[[:space:]]*:[[:space:]]*\"[^\"]+odoo-mcp_${ver}_${os}_${arch}\\.tar\\.gz\""
 else
 	ver="${VERSION#v}"
 	tag="v${ver}"
-	asset_url="$(curl -fsSL "${API}/tags/${tag}" | grep -Eo "\"browser_download_url\": \"[^\"]+odoo-mcp_${ver}_${os}_${arch}\\.tar\\.gz\"" | head -1 | sed 's/"browser_download_url": "//; s/"$//')"
+	release_json="$(curl -fsSL "${API}/tags/${tag}")"
+	pattern="\"browser_download_url\"[[:space:]]*:[[:space:]]*\"[^\"]+odoo-mcp_${ver}_${os}_${arch}\\.tar\\.gz\""
 fi
+
+if [ -z "${tag:-}" ] || [ -z "${ver:-}" ]; then
+	echo "ERROR: no pude resolver la versión/tag de la release (${VERSION})." >&2
+	exit 1
+fi
+
+asset_url="$(printf '%s' "$release_json" | grep -Eo "$pattern" | head -1 | sed -E 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
 
 if [ -z "${asset_url:-}" ]; then
 	echo "ERROR: no encontré release para ${os}/${arch} (repo=${REPO}, version=${VERSION})." >&2
@@ -49,9 +60,40 @@ fi
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
+asset_name="$(basename "$asset_url")"
+archive="$tmpdir/$asset_name"
+checksums_url="https://github.com/${REPO}/releases/download/${tag}/checksums-${ver}.txt"
+
 echo "==> Descargando ${asset_url}"
-curl -fsSL "$asset_url" -o "$tmpdir/archive.tar.gz"
-tar -xzf "$tmpdir/archive.tar.gz" -C "$tmpdir"
+curl -fsSL "$asset_url" -o "$archive"
+curl -fsSL "$checksums_url" -o "$tmpdir/checksums.txt"
+
+expected="$(awk -v f="$asset_name" '$2 == f { print $1; exit }' "$tmpdir/checksums.txt")"
+if [ -z "$expected" ]; then
+	echo "ERROR: ${asset_name} no aparece en checksums-${ver}.txt." >&2
+	exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+	actual="$(sha256sum "$archive" | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+	actual="$(shasum -a 256 "$archive" | awk '{print $1}')"
+else
+	echo "ERROR: necesito sha256sum o shasum para verificar el checksum." >&2
+	exit 1
+fi
+
+expected="$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')"
+actual="$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')"
+if [ "$actual" != "$expected" ]; then
+	echo "ERROR: checksum SHA-256 no coincide para ${asset_name}." >&2
+	echo "  esperado: ${expected}" >&2
+	echo "  obtenido: ${actual}" >&2
+	exit 1
+fi
+echo "==> Checksum verificado"
+
+tar -xzf "$archive" -C "$tmpdir"
 mkdir -p "$INSTALL_DIR"
 install -m 0755 "$tmpdir/odoo-mcp" "$INSTALL_DIR/odoo-mcp"
 

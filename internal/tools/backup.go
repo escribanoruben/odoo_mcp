@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -34,7 +33,7 @@ func registerBackupTools(server *mcp.Server, svc BackupService, opts Options) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_snapshot",
 		Description: "Sincroniza tareas del scope con el repo git local y crea un commit (backup incremental).",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false},
 	}, handleCreateSnapshot(svc, opts))
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -75,10 +74,13 @@ func handleListSnapshots(svc BackupService, opts Options) mcp.ToolHandlerFor[str
 
 func handleGetSnapshotTask(svc BackupService, opts Options) mcp.ToolHandlerFor[getSnapshotTaskInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in getSnapshotTaskInput) (*mcp.CallToolResult, any, error) {
-		pid := int(in.ProjectID)
-		tid := int(in.TaskID)
-		if pid <= 0 || tid <= 0 {
-			return toolError(fmt.Errorf("project_id y task_id son obligatorios"))
+		pid, err := positiveInt(in.ProjectID, "project_id")
+		if err != nil {
+			return toolError(err)
+		}
+		tid, err := positiveInt(in.TaskID, "task_id")
+		if err != nil {
+			return toolError(err)
 		}
 		if opts.Scope.Bound() {
 			if err := opts.Scope.CheckAccess(pid); err != nil {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"odoo_mcp/internal/odoo"
@@ -21,7 +22,7 @@ var taskReadFields = []string{
 
 // OdooClient abstrae lecturas necesarias para exportar.
 type OdooClient interface {
-	ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error)
+	ListProjects(ctx context.Context, limit int, projectIDs ...int) ([]map[string]interface{}, error)
 	SearchTaskTimestamps(ctx context.Context, projectID int) ([]map[string]interface{}, error)
 	ReadTasks(ctx context.Context, ids []int, fields []string) ([]map[string]interface{}, error)
 	ReadProject(ctx context.Context, projectID int) (map[string]interface{}, error)
@@ -42,7 +43,11 @@ func syncProject(ctx context.Context, client OdooClient, root string, projectID 
 
 	index := ProjectIndex{}
 	if _, err := os.Stat(indexPath); err == nil {
-		_ = readJSON(indexPath, &index)
+		if err := readJSON(indexPath, &index); err != nil {
+			return fmt.Errorf("project %d: leer index.json: %w", projectID, err)
+		}
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("project %d: stat index.json: %w", projectID, err)
 	}
 
 	remoteIDs := make(map[int]string, len(remote))
@@ -55,14 +60,18 @@ func syncProject(ctx context.Context, client OdooClient, root string, projectID 
 	}
 
 	var toRead []int
+	projectUnchanged := 0
 	for id, wd := range remoteIDs {
 		key := strconv.Itoa(id)
 		prev, ok := index[key]
 		if !ok || prev.WriteDate != wd {
 			toRead = append(toRead, id)
+		} else {
+			projectUnchanged++
 		}
 	}
 
+	projectRemoved := 0
 	for key := range index {
 		id, err := strconv.Atoi(key)
 		if err != nil {
@@ -70,12 +79,15 @@ func syncProject(ctx context.Context, client OdooClient, root string, projectID 
 		}
 		if _, still := remoteIDs[id]; !still {
 			taskPath := filepath.Join(tasksDir, key+".json")
-			_ = os.Remove(taskPath)
+			if err := os.Remove(taskPath); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("project %d: eliminar tarea %s: %w", projectID, key, err)
+			}
 			delete(index, key)
-			stats.Removed++
+			projectRemoved++
 		}
 	}
 
+	projectAdded, projectUpdated := 0, 0
 	for i := 0; i < len(toRead); i += taskBatchSize {
 		end := i + taskBatchSize
 		if end > len(toRead) {
@@ -103,19 +115,17 @@ func syncProject(ctx context.Context, client OdooClient, root string, projectID 
 			}
 			index[key] = TaskIndexEntry{WriteDate: wd, Active: active}
 			if existed {
-				stats.Updated++
+				projectUpdated++
 			} else {
-				stats.Added++
+				projectAdded++
 			}
 		}
 	}
 
-	if len(remoteIDs) > 0 {
-		stats.Unchanged = len(remoteIDs) - stats.Added - stats.Updated - stats.Removed
-		if stats.Unchanged < 0 {
-			stats.Unchanged = 0
-		}
-	}
+	stats.Added += projectAdded
+	stats.Updated += projectUpdated
+	stats.Removed += projectRemoved
+	stats.Unchanged += projectUnchanged
 
 	if err := writeJSON(indexPath, index); err != nil {
 		return err
@@ -140,15 +150,17 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 			continue
 		}
 		for _, e := range entries {
-			if e.IsDir() || !stringsHasSuffix(e.Name(), ".json") {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 				continue
 			}
 			var task map[string]interface{}
 			if err := readJSON(filepath.Join(projectDir, e.Name()), &task); err != nil {
-				continue
+				return fmt.Errorf("leer tarea exportada %s: %w", filepath.Join(projectDir, e.Name()), err)
 			}
-			if sid, _, ok := odoo.KanbanColumnLegacy(task); ok && sid > 0 {
-				stageIDs[sid] = struct{}{}
+			for _, field := range []string{"stage_id", "personal_stage_type_id"} {
+				if sid, _, ok := odoo.StagePair(task[field]); ok && sid > 0 {
+					stageIDs[sid] = struct{}{}
+				}
 			}
 			for _, uid := range intSliceFromAny(task["user_ids"]) {
 				userIDs[uid] = struct{}{}
@@ -174,6 +186,9 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 			}
 		}
 	}
+	if err := pruneCatalogDir(filepath.Join(root, "stages"), stageIDs); err != nil {
+		return err
+	}
 
 	if len(userIDs) > 0 {
 		users, err := client.ReadUsers(ctx, mapKeys(userIDs))
@@ -189,6 +204,9 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 				return err
 			}
 		}
+	}
+	if err := pruneCatalogDir(filepath.Join(root, "users"), userIDs); err != nil {
+		return err
 	}
 
 	if len(tagIDs) > 0 {
@@ -206,11 +224,37 @@ func syncCatalogs(ctx context.Context, client OdooClient, root string, projectID
 			}
 		}
 	}
+	if err := pruneCatalogDir(filepath.Join(root, "tags"), tagIDs); err != nil {
+		return err
+	}
 	return nil
 }
 
-func stringsHasSuffix(s, suffix string) bool {
-	return len(s) >= len(suffix) && s[len(s)-len(suffix):] == suffix
+// pruneCatalogDir elimina ficheros .json de catálogo que ya no están referenciados.
+func pruneCatalogDir(dir string, keep map[int]struct{}) error {
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		id, err := strconv.Atoi(strings.TrimSuffix(e.Name(), ".json"))
+		if err != nil {
+			continue
+		}
+		if _, ok := keep[id]; ok {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("podar catálogo %s: %w", filepath.Join(dir, e.Name()), err)
+		}
+	}
+	return nil
 }
 
 func resolveProjectIDs(ctx context.Context, client OdooClient, scoped []int) ([]int, error) {

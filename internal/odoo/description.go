@@ -23,8 +23,8 @@ type DescriptionFormat string
 
 const (
 	DescriptionHTML     DescriptionFormat = "html"
-	DescriptionMarkdown   DescriptionFormat = "markdown"
-	DescriptionPlain      DescriptionFormat = "plain"
+	DescriptionMarkdown DescriptionFormat = "markdown"
+	DescriptionPlain    DescriptionFormat = "plain"
 )
 
 // NormalizeDescription convierte el texto al HTML que espera Odoo.

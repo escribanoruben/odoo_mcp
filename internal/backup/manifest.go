@@ -9,11 +9,11 @@ import (
 const gitCommitPrefix = "odoo-mcp: snapshot"
 
 type Manifest struct {
-	CreatedAt string           `json:"created_at"`
-	URL       string           `json:"odoo_url"`
-	Database  string           `json:"odoo_database"`
+	CreatedAt string            `json:"created_at"`
+	URL       string            `json:"odoo_url"`
+	Database  string            `json:"odoo_database"`
 	Projects  []ManifestProject `json:"projects"`
-	Stats     SyncStats        `json:"stats,omitempty"`
+	Stats     SyncStats         `json:"stats,omitempty"`
 }
 
 type ManifestProject struct {
@@ -22,9 +22,9 @@ type ManifestProject struct {
 }
 
 type SyncStats struct {
-	Added    int `json:"added"`
-	Updated  int `json:"updated"`
-	Removed  int `json:"removed"`
+	Added     int `json:"added"`
+	Updated   int `json:"updated"`
+	Removed   int `json:"removed"`
 	Unchanged int `json:"unchanged"`
 }
 

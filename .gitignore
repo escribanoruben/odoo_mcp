@@ -10,6 +10,9 @@ Makefile.local
 
 # Credenciales locales (usar config.example.toml)
 
+# Artefactos locales de escaneo de secretos
+.gitleaks-scan-comments/
+
 # Python bytecode
 __pycache__/
 *.pyc

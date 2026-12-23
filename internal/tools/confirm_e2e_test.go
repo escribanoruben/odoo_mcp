@@ -16,7 +16,7 @@ type recordingClient struct {
 	updateCalls int
 }
 
-func (c *recordingClient) ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error) {
+func (c *recordingClient) ListProjects(ctx context.Context, limit int, projectIDs ...int) ([]map[string]interface{}, error) {
 	return nil, nil
 }
 

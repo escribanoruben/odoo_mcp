@@ -7,19 +7,55 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
 
+var commitSHA = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+
+func validCommit(commit string) bool {
+	return commitSHA.MatchString(commit)
+}
+
+const backupGitignoreContent = ".pre-mutation/\n"
+
 func ensureGitRepo(dir string) error {
 	gitDir := filepath.Join(dir, ".git")
 	if _, err := os.Stat(gitDir); err == nil {
-		return ensureGitIdentity(dir)
+		if err := ensureGitIdentity(dir); err != nil {
+			return err
+		}
+		return ensureBackupGitignore(dir)
 	}
 	if err := runGit(dir, "init"); err != nil {
 		return fmt.Errorf("git init: %w", err)
 	}
-	return ensureGitIdentity(dir)
+	if err := ensureGitIdentity(dir); err != nil {
+		return err
+	}
+	return ensureBackupGitignore(dir)
+}
+
+// ensureBackupGitignore excluye las copias pre-mutación locales del repo git.
+func ensureBackupGitignore(dir string) error {
+	path := filepath.Join(dir, ".gitignore")
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return os.WriteFile(path, []byte(backupGitignoreContent), 0o644)
+	}
+	if err != nil {
+		return err
+	}
+	content := string(data)
+	if strings.Contains(content, ".pre-mutation/") || strings.Contains(content, ".pre-mutation") {
+		return nil
+	}
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	content += backupGitignoreContent
+	return os.WriteFile(path, []byte(content), 0o644)
 }
 
 func ensureGitIdentity(dir string) error {
@@ -69,11 +105,11 @@ func gitHEAD(dir string) (string, error) {
 }
 
 type SnapshotInfo struct {
-	Commit    string           `json:"commit"`
-	CreatedAt string           `json:"created_at,omitempty"`
-	Path      string           `json:"path"`
+	Commit    string            `json:"commit"`
+	CreatedAt string            `json:"created_at,omitempty"`
+	Path      string            `json:"path"`
 	Projects  []ManifestProject `json:"projects,omitempty"`
-	Stats     *SyncStats       `json:"stats,omitempty"`
+	Stats     *SyncStats        `json:"stats,omitempty"`
 }
 
 func gitListSnapshots(dir string, limit int) ([]SnapshotInfo, error) {
@@ -133,6 +169,9 @@ func manifestAtCommit(dir, commit string) ([]ManifestProject, *SyncStats) {
 func gitShowFile(dir, commit, relPath string) ([]byte, error) {
 	spec := relPath
 	if commit != "" {
+		if !validCommit(commit) {
+			return nil, fmt.Errorf("commit inválido %q", commit)
+		}
 		spec = commit + ":" + relPath
 	}
 	out, err := exec.Command("git", "-C", dir, "show", spec).Output()

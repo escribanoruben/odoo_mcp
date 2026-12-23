@@ -222,16 +222,21 @@ func truncate(b []byte, n int) string {
 	return string(b[:n]) + "..."
 }
 
-// ListProjects devuelve proyectos visibles para el usuario.
-func (c *Client) ListProjects(ctx context.Context, limit int) ([]map[string]interface{}, error) {
+// ListProjects devuelve proyectos visibles para el usuario. Si projectIDs no está
+// vacío, filtra por esos IDs en el propio dominio de Odoo.
+func (c *Client) ListProjects(ctx context.Context, limit int, projectIDs ...int) ([]map[string]interface{}, error) {
 	if limit <= 0 {
 		limit = 100
 	}
 	if limit > maxTaskLimit {
 		limit = maxTaskLimit
 	}
+	domain := []interface{}{}
+	if len(projectIDs) > 0 {
+		domain = append(domain, []interface{}{"id", "in", projectIDs})
+	}
 	raw, err := c.executeKW(ctx, modelProject, "search_read", []interface{}{
-		[]interface{}{},
+		domain,
 	}, map[string]interface{}{
 		"fields": []string{"id", "name", "active", "user_id", "partner_id", "date_start", "date"},
 		"limit":  limit,
@@ -246,6 +251,7 @@ func (c *Client) ListProjects(ctx context.Context, limit int) ([]map[string]inte
 // ListTasksParams filtra el listado de project.task.
 type ListTasksParams struct {
 	ProjectID          int
+	ProjectIDs         []int // si ProjectID == 0, filtra por project_id in ProjectIDs
 	Limit              int
 	AssignedUserID     int // user_ids contiene este res.users
 	OpenOnly           bool
@@ -267,6 +273,8 @@ func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string
 	domain := []interface{}{}
 	if p.ProjectID > 0 {
 		domain = append(domain, []interface{}{"project_id", "=", p.ProjectID})
+	} else if len(p.ProjectIDs) > 0 {
+		domain = append(domain, []interface{}{"project_id", "in", p.ProjectIDs})
 	}
 	if p.AssignedUserID > 0 {
 		domain = append(domain, []interface{}{"user_ids", "in", []int{p.AssignedUserID}})
@@ -281,8 +289,8 @@ func (c *Client) ListTasks(ctx context.Context, p ListTasksParams) ([]map[string
 	domain = appendTaskTagFilter(domain, p.TagIDs, p.TagIDsMatchAll)
 	raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
 		"fields": taskListFieldsFor(p.IncludeDescription),
-		"limit": limit,
-		"order": "priority desc, id desc",
+		"limit":  limit,
+		"order":  "priority desc, id desc",
 	})
 	if err != nil {
 		return nil, err
@@ -376,13 +384,13 @@ type UpdateTaskValues struct {
 	StageID      *int    `json:"stage_id,omitempty"`
 	Priority     *string `json:"priority,omitempty"`
 	DateDeadline *string `json:"date_deadline,omitempty"`
-	UserIDs      []int `json:"user_ids,omitempty"`
-	SetUserIDs   bool  `json:"set_user_ids,omitempty"`
-	TagIDs       []int `json:"tag_ids,omitempty"`
-	SetTagIDs    bool  `json:"set_tag_ids,omitempty"`
-	SetColor     bool  `json:"set_color,omitempty"`
-	Color        int   `json:"color,omitempty"`
-	Active       *bool `json:"active,omitempty"`
+	UserIDs      []int   `json:"user_ids,omitempty"`
+	SetUserIDs   bool    `json:"set_user_ids,omitempty"`
+	TagIDs       []int   `json:"tag_ids,omitempty"`
+	SetTagIDs    bool    `json:"set_tag_ids,omitempty"`
+	SetColor     bool    `json:"set_color,omitempty"`
+	Color        int     `json:"color,omitempty"`
+	Active       *bool   `json:"active,omitempty"`
 }
 
 // odooMany2manySet comando ORM: (6,0,ids) o (5) si ids vacío (desvincular todos).
@@ -413,7 +421,11 @@ func (c *Client) UpdateTask(ctx context.Context, taskID int, v UpdateTaskValues)
 		vals["priority"] = *v.Priority
 	}
 	if v.DateDeadline != nil {
-		vals["date_deadline"] = *v.DateDeadline
+		if *v.DateDeadline == "" {
+			vals["date_deadline"] = false
+		} else {
+			vals["date_deadline"] = *v.DateDeadline
+		}
 	}
 	if v.Active != nil {
 		vals["active"] = *v.Active
@@ -456,10 +468,11 @@ func (c *Client) SearchTaskTimestamps(ctx context.Context, projectID int) ([]map
 	offset := 0
 	for {
 		raw, err := c.executeKW(ctx, modelTask, "search_read", []interface{}{domain}, map[string]interface{}{
-			"fields": []string{"id", "write_date", "active"},
-			"limit":  maxTaskLimit,
-			"offset": offset,
-			"order":  "id asc",
+			"fields":  []string{"id", "write_date", "active"},
+			"limit":   maxTaskLimit,
+			"offset":  offset,
+			"order":   "id asc",
+			"context": map[string]interface{}{"active_test": false},
 		})
 		if err != nil {
 			return nil, err

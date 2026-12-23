@@ -37,7 +37,11 @@ func handleGetSessionUser(client OdooClient, opts Options) mcp.ToolHandlerFor[st
 
 func handleListUsers(client OdooClient, opts Options) mcp.ToolHandlerFor[listUsersInput, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in listUsersInput) (*mcp.CallToolResult, any, error) {
-		users, err := client.ListUsers(ctx, in.Search, int(in.Limit))
+		limit, err := nonNegativeInt(in.Limit, "limit")
+		if err != nil {
+			return toolError(err)
+		}
+		users, err := client.ListUsers(ctx, in.Search, limit)
 		if err != nil {
 			return toolError(err)
 		}

@@ -19,6 +19,11 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
 	exit 1
 fi
 
+if ! git diff --quiet || ! git diff --cached --quiet; then
+	echo "ERROR: hay cambios sin commitear o staged; haz commit o stash antes de publicar" >&2
+	exit 1
+fi
+
 TAG="v${VERSION}"
 
 if git rev-parse "$TAG" >/dev/null 2>&1; then
@@ -36,7 +41,7 @@ fi
 
 if ! git diff --quiet "$MAIN_GO"; then
 	git add "$MAIN_GO"
-	git commit -m "release: v${VERSION}"
+	git commit -m "release: v${VERSION}" -- "$MAIN_GO"
 fi
 
 echo "==> Tag $TAG"
