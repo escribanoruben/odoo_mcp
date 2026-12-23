@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Idioma: Español. Todos los artefactos OpenSpec (proposal, specs, design, tasks) se escriben en español.
+
+  Proyecto: odoo-mcp, servidor MCP stdio en Go para Odoo (módulo Proyecto: project.project y project.task)
+  vía JSON-RPC (/jsonrpc). Expone herramientas de lectura y escritura (tareas, etapas kanban, usuarios y etiquetas).
+
+  Stack: Go 1.25, github.com/modelcontextprotocol/go-sdk, TOML con pelletier/go-toml/v2, git CLI para snapshots.
+  Configuración: TOML en ~/.config/odoo-mcp/config.toml (o -config / ODOO_MCP_CONFIG) y variables de entorno ODOO_*.
+  Autenticación: username + API key (preferida) o password; la API key se envía como contraseña en authenticate.
+
+  Escrituras: create_task/update_task exigen confirmación MCP (elicitation) por defecto; confirm_writes=required|optional.
+  Scope por workspace: ODOO_PROJECT_IDS (uno o varios IDs) limita lecturas y escrituras a proyectos concretos.
+  Backup/snapshots: repo git local opt-in en [backup], con guard_writes off|light|full y pre-mutación de update_task.
+
+  Público principal de instalación: usuarios Windows con Scoop; también Docker, Homebrew (macOS/Linux) y script.
+  El bucket escribanoruben/scoop-bucket publica el manifiesto odoo-mcp con autoupdate desde GitHub Releases.
+
+  Punto de partida: auditoría de código, documentación y CI (diciembre 2026). Issues Forgejo #34-#40 y HANDOFF.md.
+
+rules:
+  proposal:
+    - Incluir sección de fuera de alcance
+    - Enlazar los issues de Forgejo relacionados
+    - Mantener el alcance aditivo y compatible salvo donde se indique un cambio de comportamiento de seguridad
+  specs:
+    - Usar SHALL/MUST en requisitos
+    - Cada requisito debe tener al menos un escenario con WHEN/THEN
+    - Escenarios con exactamente #### Scenario
+    - Los requisitos deben ser verificables con tests o validación documental explícita
+  design:
+    - Justificar decisiones de filtrado en servidor, confirmación estricta y validación de git
+    - Incluir riesgos y compatibilidad hacia atrás
+  tasks:
+    - Organizar por fases numeradas
+    - Incluir tests y actualización de docs por cada área
